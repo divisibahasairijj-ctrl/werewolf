@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dead Man's Split</title>
+<meta name="claude:search" content="A Wild West bluffing game where you and four outlaw bots split the loot from a train robbery. Each round you secretly load a live round or a blank, aim at a rival, then decide whether to hold your nerve or hit the floor before the shots ring out. Survivors take turns picking cash, gold and bandages; the richest outlaw alive after seven heists wins. A standoff party game in the style of Mexican-standoff bluffing games, drawn as a dusk desert scene with a wooden saloon table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#211410;--wood:#3a2519;--wood2:#4b3123;--edge:#5d3d28;--ink:#f6ead4;--dim:#cdb898;--brass:#f0b83a;--red:#ea4a33;--blank:#9cc6de}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rye,Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;color:inherit}
+.hero{position:relative;height:clamp(160px,28vw,250px);overflow:hidden;background:#7a2b17}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero .t{position:absolute;left:max(4vw,16px);right:max(4vw,16px);bottom:14px;display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap}
+.hero h1{font-size:clamp(32px,6vw,52px);color:#fff3da;text-shadow:0 3px 0 #2a0e06}
+.status{font-weight:700;background:#1a0d08cc;padding:6px 12px;border-radius:8px;font-size:15px}
+main{max-width:1100px;margin:0 auto;padding:16px max(3vw,16px) 24px;display:grid;gap:14px;grid-template-columns:minmax(0,260px) minmax(0,1fr)}
+main>section{grid-column:1/-1}
+.opp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.opp{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.card{background:var(--wood);border:2px solid var(--edge);border-radius:14px;padding:10px;position:relative;transition:transform .15s,opacity .2s,border-color .15s}
+.card .top{display:flex;gap:8px;align-items:center}
+.card svg.face{width:54px;height:54px;flex:none}
+.card h3{font-size:16px}
+.card small{color:var(--dim);font-size:13px;display:block}
+.money{font:700 22px/1.2 "Work Sans",sans-serif;color:var(--brass);margin-top:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
+.holes i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #6e4a33;margin-right:3px;vertical-align:middle}
+.holes i.w{background:var(--red);border-color:#ff8a70}
+.ch b{display:inline-block;width:8px;height:14px;border-radius:4px 4px 2px 2px;margin-left:2px;vertical-align:middle}
+.ch b.l{background:var(--red)}.ch b.b{background:var(--blank)}
+.st{font-size:14px;color:var(--dim);margin-top:6px;min-height:42px}
+.st strong{color:var(--ink)}
+.chip{display:inline-block;font-weight:700;font-size:13px;padding:1px 8px;border-radius:99px;margin-right:4px}
+.chip.l{background:var(--red);color:#fff}.chip.b{background:var(--blank);color:#14212a}
+.badge{position:absolute;top:-10px;right:10px;background:var(--brass);color:#2a1606;font-weight:700;font-size:13px;padding:1px 9px;border-radius:99px}
+.card.pick{cursor:pointer;border-color:var(--brass)}
+.card.pick:hover,.card.pick:focus-visible{transform:translateY(-3px);outline:none;box-shadow:0 0 0 3px #f0b83a66}
+.card.target{border-color:var(--red);box-shadow:0 0 0 3px #ea4a3355}
+.card.duck{opacity:.6}
+.card.shot{border-color:var(--red);animation:flash .5s 2}
+.card.out{opacity:.35;filter:grayscale(1)}
+@keyframes flash{50%{background:#6b1d12}}
+.tbl{background:radial-gradient(ellipse at 50% 30%,#5a3a26,#3a2418);border:3px solid #6e4a2f;border-radius:20px;padding:14px;box-shadow:inset 0 0 0 6px #2c1b12}
+.tbl h2{font-size:20px;color:var(--brass)}
+.tbl p{margin:2px 0 10px;color:var(--dim);font-size:14px}
+.pot{display:flex;flex-wrap:wrap;gap:10px}
+.loot{display:grid;justify-items:center;gap:2px;background:#2a1a12;border:2px solid #6e4a2f;border-radius:12px;padding:8px 10px;min-width:84px;min-height:44px;font-weight:700;font-size:14px}
+.loot svg{width:52px;height:34px}
+.loot:not(:disabled){cursor:pointer;border-color:var(--brass)}
+.loot:not(:disabled):hover,.loot:focus-visible{background:#4b3123;outline:none}
+.loot:disabled{opacity:.9;cursor:default}
+.me>.card{height:100%}
+@media(max-width:640px){main{display:flex;flex-direction:column}.panel{position:sticky;bottom:8px;z-index:2;max-height:55vh;overflow:auto;box-shadow:0 -8px 24px #000a}}
+.me .card{border-color:#8a6a3a}
+.panel{background:var(--wood2);border:2px solid var(--edge);border-radius:14px;padding:14px;display:grid;gap:10px;align-content:start}
+.panel h2{font-size:22px}
+.panel p{margin:0;color:var(--dim)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:46px;padding:8px 16px;border-radius:10px;border:2px solid #8a6a3a;background:#2a1a12;font-weight:700;cursor:pointer}
+.btn:hover{background:#3d281b}.btn:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.btn.go{background:var(--brass);color:#2a1606;border-color:var(--brass)}
+.btn.live{background:var(--red);border-color:#ff8a70;color:#fff}
+.btn.blank{background:var(--blank);border-color:#d6eefb;color:#14212a}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.odds{display:grid;gap:4px;font-size:15px}
+.odds div{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:8px;align-items:center}
+.bar{height:10px;background:#2a1a12;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
+.log{background:#1a0f0b;border-radius:14px;padding:12px 14px}
+.log h2{font-size:18px;color:var(--dim)}
+.log ol{list-style:none;margin:6px 0 0;padding:0;font-size:14px;color:var(--dim);max-height:180px;overflow:auto}
+.log li{padding:3px 0;border-bottom:1px solid #2e1d14}
+.log li:first-child{color:var(--ink)}
+.stand{display:grid;gap:6px}
+.stand div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 10px;background:#2a1a12;border-radius:8px}
+.stand .win{background:var(--brass);color:#2a1606;font-weight:700}
+.rules{background:#7a2b17;color:#fff3da}
+.rules .in{max-width:1100px;margin:0 auto;padding:28px max(3vw,16px) 40px}
+.rules h2{font-size:clamp(26px,4vw,36px);margin-bottom:14px}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.steps li{background:#5e1f10;border-radius:12px;padding:12px 14px}
+.steps b{font-family:Rye,Georgia,serif;font-weight:400;font-size:19px;display:block;color:var(--brass)}
+.rules p{max-width:70ch}
+.rules .btn{border-color:#f0b83a}
+@media(prefers-reduced-motion:reduce){.card,.card.shot{transition:none;animation:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+<svg viewBox="0 0 1200 250" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f2c1a"/><stop offset="1" stop-color="#f39a3e"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset="1" stop-color="#ffb347"/></linearGradient>
+</defs>
+<rect width="1200" height="250" fill="url(#sky)"/>
+<circle cx="860" cy="170" r="70" fill="url(#sun)"/>
+<path d="M0 175 L120 175 L135 140 L260 140 L275 175 L520 175 L540 120 L640 120 L655 175 L1200 175 V250 H0Z" fill="#c4572c"/>
+<path d="M0 195 L60 195 L80 155 L190 155 L205 195 L700 195 L715 150 L780 150 L790 132 L900 132 L915 195 L1200 195 V250 H0Z" fill="#9a3a1d"/>
+<path d="M0 214 H1200 V250 H0Z" fill="#5c2212"/>
+<path d="M0 214 H1200" stroke="#2a0e06" stroke-width="3"/>
+<g fill="#2a0e06">
+<path d="M520 160 q-20 -30 10 -50 q30 -20 60 -10 q20 -25 55 -10 q-25 20 -45 30 q-40 20 -80 40z" fill="#5c2b1a" opacity=".55"/>
+<rect x="560" y="178" width="90" height="30" rx="4"/>
+<rect x="600" y="160" width="40" height="22"/>
+<rect x="566" y="160" width="14" height="20"/>
+<path d="M560 186 l-24 22 h24z"/>
+<rect x="660" y="182" width="110" height="26" rx="3"/>
+<rect x="780" y="182" width="110" height="26" rx="3"/>
+<rect x="900" y="182" width="110" height="26" rx="3"/>
+<g fill="#f6b35a"><rect x="675" y="188" width="14" height="9"/><rect x="700" y="188" width="14" height="9"/><rect x="725" y="188" width="14" height="9"/><rect x="795" y="188" width="14" height="9"/><rect x="820" y="188" width="14" height="9"/><rect x="845" y="188" width="14" height="9"/></g>
+<g><circle cx="580" cy="210" r="7"/><circle cx="630" cy="210" r="7"/><circle cx="680" cy="210" r="6"/><circle cx="750" cy="210" r="6"/><circle cx="800" cy="210" r="6"/><circle cx="870" cy="210" r="6"/><circle cx="920" cy="210" r="6"/><circle cx="990" cy="210" r="6"/></g>
+<path d="M1060 214 v-70 M1060 170 q-14 0 -14 -16 M1060 182 q14 0 14 -20" stroke="#2a0e06" stroke-width="9" stroke-linecap="round" fill="none"/>
+<path d="M150 214 v-46 M150 186 q-10 0 -10 -12" stroke="#2a0e06" stroke-width="7" stroke-linecap="round" fill="none"/>
+</g>
+</svg>
+<div class="t"><h1>Dead Man's Split</h1><div class="status" id="status"></div></div>
+</header>
+<main>
+<section class="opp" id="opp" aria-label="Rival outlaws"></section>
+<section class="tbl" aria-label="Loot on the table"><h2>The take</h2><p id="tblnote"></p><div class="pot" id="pot"></div></section>
+<div id="mycard" class="me"></div><div class="panel" id="panel" aria-live="polite"></div>
+<section class="log"><h2>Trail log</h2><ol id="log"></ol></section>
+</main>
+<section class="rules">
+<div class="in">
+<h2>How a heist plays out</h2>
+<ol class="steps">
+<li><b>Load</b>You have 3 live rounds and 4 blanks for the whole 7 heists. Pick one in secret each round.</li>
+<li><b>Aim</b>Everyone points at a rival at once. Every outlaw's remaining rounds are public, so you can work out the odds.</li>
+<li><b>Ringleader</b>The Ringleader may swing one gun aimed at them onto someone else. The badge moves round the table each heist.</li>
+<li><b>Nerve</b>Anyone with a gun on them can hold or hit the floor. Hitting the floor keeps you safe but gets you no loot and your own gun doesn't fire.</li>
+<li><b>Bang</b>A live round wounds its target, who gets no loot this heist. Three wounds and you're out for good.</li>
+<li><b>Split</b>Survivors pick one prize at a time, Ringleader first. Bandages heal a wound. Unclaimed loot stays for the next heist.</li>
+</ol>
+<p>After seven heists the richest outlaw still standing wins.</p>
+<button class="btn" data-act="new">Start a new game</button>
+</div>
+</section>
+<script>
+{
+const ROUNDS=7;
+const CREW=[
+{name:'You',trait:'The stranger',hat:'#8a5a2b',band:'#2f6f8f',skin:'#e0a878',coat:'#5a3a22'},
+{name:'Itchy Vance',trait:'Trigger-happy',hat:'#1d1a18',band:'#c62828',skin:'#d89a6a',coat:'#3b2a22',p:{aggr:1.45,nerve:1.5,greed:1,grudge:1}},
+{name:'Doc Hollis',trait:'Careful',hat:'#7a7f84',band:'#e8e2d0',skin:'#f0c29a',coat:'#2f3438',specs:1,p:{aggr:.7,nerve:.6,greed:1.2,grudge:.5}},
+{name:'Silas Crane',trait:'Holds a grudge',hat:'#5a3b22',band:'#4a2f5a',skin:'#c58c5c',coat:'#4a3020',scar:1,p:{aggr:1,nerve:1,greed:.8,grudge:2.5}},
+{name:'Mae Dunmore',trait:'Follows the money',hat:'#1f6b66',band:'#f0b83a',skin:'#b97a4e',coat:'#6a2a2a',braid:1,p:{aggr:1.1,nerve:.9,greed:1.7,grudge:.8}}
+];
+const KEY='dms-v1';
+let S,timer=null;
+const R=()=>Math.random();
+const $=id=>document.getElementById(id);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const P=i=>S.players[i];
+const alive=()=>S.players.filter(p=>!p.out);
+const nm=i=>CREW[i].name;
+const ob=i=>i?CREW[i].name:'you';
+const be=i=>i?'is':'are';
+const ratio=p=>p.live+p.blank?p.live/(p.live+p.blank):0;
+const pct=x=>Math.round(x*100)+'%';
+const say=t=>{S.log.unshift(t);if(S.log.length>60)S.log.length=60};
+const gunsOn=i=>alive().filter(p=>p.aim===i&&p.id!==i);
+const shown=(...ph)=>ph.includes(S.phase);
+
+function newGame(){
+  const d=[];const add=(n,k,v)=>{for(let i=0;i<n;i++)d.push({k,v})};
+  add(18,'cash',5);add(14,'cash',10);add(9,'cash',15);add(6,'gold',20);add(3,'gold',30);add(6,'med',0);
+  shuffle(d).forEach((x,i)=>x.id=i);
+  S={round:0,boss:Math.floor(R()*5),deck:d,loot:[],phase:'load',log:[],order:[],turn:0,bossPick:null,rev:[],
+    players:CREW.map((c,i)=>({id:i,live:3,blank:4,wounds:0,money:0,out:false,grudge:[0,0,0,0,0],load:null,aim:null,duck:false,hit:false}))};
+  startRound();
+}
+
+function startRound(){
+  S.round++;
+  for(const p of S.players){p.load=null;p.aim=null;p.duck=false;p.hit=false}
+  S.loot.push(...S.deck.splice(0,alive().length+1));
+  S.phase='load';S.bossPick=null;S.rev=[];
+  say(`Heist ${S.round}: ${S.loot.length} prizes on the table. ${nm(S.boss)} ${be(S.boss)} the Ringleader.`);
+  for(const p of alive())if(p.id){p.load=botLoad(p);p.aim=botAim(p)}
+}
+
+function botLoad(p){
+  if(!p.live)return 'blank';if(!p.blank)return 'live';
+  return R()<Math.min(.92,ratio(p)*CREW[p.id].p.aggr)?'live':'blank';
+}
+function botAim(p){
+  const k=CREW[p.id].p;let best=null,bs=-1e9;
+  for(const c of alive()){
+    if(c.id===p.id)continue;
+    let s=c.money/10*k.greed+p.grudge[c.id]*k.grudge*2+R()*2.5+(c.id===0?.4:0);
+    if(p.load==='live'&&c.wounds===2)s+=2*k.aggr;
+    if(s>bs){bs=s;best=c.id}
+  }
+  return best;
+}
+const worth=p=>S.loot.reduce((s,x)=>s+(x.k==='med'?(p.wounds?8:0):x.v),0);
+function botDuck(p){
+  const k=CREW[p.id].p;
+  const risk=1-gunsOn(p.id).reduce((m,a)=>m*(1-ratio(a)),1);
+  const share=worth(p)/Math.max(1,alive().length*.6);
+  const cost=p.wounds>=2?60:7+7*p.wounds;
+  return risk*cost>share*k.nerve*(.7+R()*.6);
+}
+function botPick(p){
+  const med=S.loot.find(x=>x.k==='med');
+  const best=S.loot.filter(x=>x.k!=='med').sort((a,b)=>b.v-a.v)[0];
+  if(med&&p.wounds&&(p.wounds>=2||!best||best.v<=10))return med.id;
+  return (best||S.loot[0]).id;
+}
+
+function afterAim(){
+  const b=S.boss,on=gunsOn(b);
+  if(on.length){
+    if(b===0){S.phase='boss';return}
+    const tg=alive().filter(p=>p.id!==b);
+    const a=on.sort((x,y)=>ratio(y)-ratio(x))[0];
+    const opts=tg.filter(p=>p.id!==a.id).sort((x,y)=>y.money-x.money+R()*6-3);
+    if(opts.length&&R()<.85){a.aim=opts[0].id;say(`Ringleader ${nm(b)} makes ${ob(a.id)} swing ${a.id?'their':'your'} gun onto ${ob(a.aim)}.`)}
+  }
+  goNerve();
+}
+function goNerve(){
+  for(const p of alive())if(p.id&&gunsOn(p.id).length)p.duck=botDuck(p);
+  if(gunsOn(0).length){S.phase='nerve';return}
+  resolve();
+}
+function resolve(){
+  const r=[],ducked=alive().filter(p=>p.duck);
+  if(ducked.length)r.push(`${ducked.map(p=>nm(p.id)).join(', ')} hit the floor.`);
+  for(const p of alive()){
+    if(p.load==='live')p.live--;else p.blank--;
+    if(p.duck)continue;
+    const t=P(p.aim);
+    if(p.load!=='live'){r.push(`${nm(p.id)} pulled the trigger on ${ob(t.id)}: click, a blank.`);continue}
+    if(t.duck){r.push(`${nm(p.id)} fired a live round at ${ob(t.id)}, who was already on the floor.`);continue}
+    t.hit=true;t.wounds++;t.grudge[p.id]++;
+    r.push(`${nm(p.id)} shot ${ob(t.id)}!`);
+  }
+  for(const p of alive())if(p.wounds>=3){p.out=true;r.push(`${nm(p.id)} ${p.id?'is':'are'} out of the game.`)}
+  S.rev=r;r.forEach(say);S.phase='reveal';
+}
+function startSplit(){
+  const o=[];
+  for(let k=0;k<5;k++){const p=P((S.boss+k)%5);if(!p.out&&!p.duck&&!p.hit)o.push(p.id)}
+  S.order=o;S.turn=0;
+  if(!o.length){say('Nobody is fit to claim the loot. It stays on the table.');S.phase='done';return}
+  if(!S.loot.length){S.phase='done';return}
+  S.phase='split';
+}
+function take(i,id){
+  const ix=S.loot.findIndex(x=>x.id===id);if(ix<0)return;
+  const it=S.loot.splice(ix,1)[0],p=P(i);
+  if(it.k==='med'){if(p.wounds){p.wounds--;say(`${nm(i)} ${i?'patches':'patch'} up a wound.`)}else say(`${nm(i)} ${i?'grabs':'grab'} bandages, just in case.`)}
+  else{p.money+=it.v;say(`${nm(i)} ${i?'takes':'take'} ${it.k==='gold'?'a gold bar worth ':''}$${it.v}k.`)}
+  S.turn=(S.turn+1)%S.order.length;
+  if(!S.loot.length)S.phase='done';
+}
+function next(){
+  if(S.round>=ROUNDS||P(0).out||alive().length<=1){S.phase='over';const w=standings()[0];say(w.out?'Nobody walked away.':`${nm(w.id)} ${w.id?'rides':'ride'} off with $${w.money}k.`);return}
+  let b=S.boss;do b=(b+1)%5;while(P(b).out);S.boss=b;
+  startRound();
+}
+const standings=()=>[...S.players].sort((a,b)=>(a.out-b.out)||(b.money-a.money)||(a.wounds-b.wounds));
+
+function face(i){
+  const c=CREW[i];
+  return `<svg class="face" viewBox="0 0 60 60" aria-hidden="true">
+<circle cx="30" cy="30" r="29" fill="#2a1a12"/>
+<path d="M9 60q2-15 21-15t21 15z" fill="${c.coat}"/><path d="M30 45l-5 15h10z" fill="#0003"/>
+${c.braid?'<path d="M40 30q9 8 5 22" stroke="#3a2010" stroke-width="4.5" fill="none" stroke-linecap="round"/>':''}
+<circle cx="30" cy="31" r="12" fill="${c.skin}"/><path d="M30 19a12 12 0 0 1 0 24z" fill="#0002"/>
+<path d="M18 33h24v3q-12 12-24 0z" fill="${c.band}"/><path d="M18 33h24v1.5H18z" fill="#0003"/>
+<circle cx="25.5" cy="29" r="1.7" fill="#1b1008"/><circle cx="34.5" cy="29" r="1.7" fill="#1b1008"/>
+<path d="M23 25.5h5M32 25.5h5" stroke="#3a2010" stroke-width="1.3"/>
+${c.specs?'<g fill="none" stroke="#e8e8e8" stroke-width="1"><circle cx="25.5" cy="29" r="3.2"/><circle cx="34.5" cy="29" r="3.2"/><path d="M28.7 29h2.6"/></g>':''}
+${c.scar?'<path d="M32.5 23.5l4 9" stroke="#8a3b2a" stroke-width="1.6"/>':''}
+<path d="M19.5 22q0-13 10.5-13t10.5 13z" fill="${c.hat}"/><path d="M30 9q10.5 0 10.5 13H33z" fill="#0003"/>
+<path d="M19.5 19.5h21v2.5h-21z" fill="#0005"/>
+<ellipse cx="30" cy="22.5" rx="20" ry="3.8" fill="${c.hat}"/><path d="M11 21.5q19 3.5 38 0" stroke="#fff4" fill="none"/>
+</svg>`;
+}
+function status(p){
+  if(p.out)return 'Out of the game';
+  const aims=shown('boss','nerve','reveal','split','done','over');
+  const after=shown('reveal','split','done','over');
+  const s=[];
+  if(after&&p.load)s.push(`<span class="chip ${p.load[0]}">${p.load==='live'?'Live':'Blank'}</span>`);
+  if(aims&&p.aim!=null)s.push(`${after&&p.duck?'Ducked, was aiming':'Aiming'} at <strong>${ob(p.aim)}</strong>`);
+  else if(!aims&&!p.id&&p.load)s.push(`Loaded: <strong>${p.load}</strong>${p.aim!=null?`, aiming at <strong>${ob(p.aim)}</strong>`:''}`);
+  else if(!aims&&p.id)s.push('Loading…');
+  if(after&&p.hit)s.push('<strong>Shot!</strong>');
+  return s.join(' ');
+}
+function canTarget(p){return S.phase==='aim'&&p.id&&!p.out}
+function card(p){
+  const c=CREW[p.id],after=shown('reveal','split','done','over'),pick=canTarget(p);
+  const cl=['card',p.out&&'out',after&&p.duck&&'duck',after&&p.hit&&S.phase==='reveal'&&'shot',pick&&'pick',S.phase==='nerve'&&P(p.id).aim===0&&p.id&&'target'].filter(Boolean).join(' ');
+  return `<article class="${cl}" data-p="${p.id}" ${pick?`role="button" tabindex="0" aria-label="Aim at ${c.name}"`:''}>
+${S.boss===p.id?'<span class="badge">Ringleader</span>':''}
+<div class="top">${face(p.id)}<div><h3>${c.name}</h3><small>${c.trait}</small></div></div>
+<div class="money">$${p.money}k</div>
+<div class="row"><span class="holes" aria-label="${p.wounds} wounds">${[0,1,2].map(k=>`<i class="${k<p.wounds?'w':''}"></i>`).join('')}</span>
+<span class="ch" aria-label="${p.live} live, ${p.blank} blanks left">${'<b class="l"></b>'.repeat(p.live)}${'<b class="b"></b>'.repeat(p.blank)}</span></div>
+<div class="st">${status(p)}</div></article>`;
+}
+function icon(x){
+  if(x.k==='med')return '<svg viewBox="0 0 52 34" aria-hidden="true"><rect x="10" y="4" width="32" height="26" rx="4" fill="#f2efe6"/><rect x="10" y="22" width="32" height="8" rx="3" fill="#d6d0c0"/><path d="M23 9h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#d23a2a"/></svg>';
+  if(x.k==='gold')return '<svg viewBox="0 0 52 34" aria-hidden="true"><path d="M6 28l8-18h24l8 18z" fill="#d99a1c"/><path d="M14 10h24l-4 7H18z" fill="#ffd25e"/><path d="M38 10l8 18h-8l-4-11z" fill="#a8720f"/></svg>';
+  return `<svg viewBox="0 0 52 34" aria-hidden="true"><rect x="4" y="9" width="44" height="21" rx="2" fill="#a99561"/><rect x="6" y="5" width="42" height="21" rx="2" fill="#e8d6a3" stroke="#8a6d3a"/><circle cx="27" cy="15.5" r="5.5" fill="none" stroke="#8a6d3a" stroke-width="1.4"/><rect x="22" y="5" width="${x.v>10?8:5}" height="21" fill="#a0522d"/></svg>`;
+}
+const myTurn=()=>S.phase==='split'&&S.order[S.turn]===0;
+function panel(){
+  const me=P(0),ph=S.phase;
+  if(ph==='load')return `<h2>Load your chamber</h2><p>Choose in secret. You can't take it back this heist.</p>
+<div class="btns"><button class="btn live" data-act="load" data-v="live" ${me.live?'':'disabled'}>Live round (${me.live} left)</button>
+<button class="btn blank" data-act="load" data-v="blank" ${me.blank?'':'disabled'}>Blank (${me.blank} left)</button></div>`;
+  if(ph==='aim')return `<h2>Pick your target</h2><p>You loaded a <strong>${me.load}</strong>. Tap an outlaw, or pick below.</p>
+<div class="btns">${alive().filter(p=>p.id).map(p=>`<button class="btn" data-act="aim" data-v="${p.id}">${nm(p.id)}</button>`).join('')}</div>`;
+  if(ph==='boss'){
+    const on=gunsOn(0);
+    if(S.bossPick==null)return `<h2>You're the Ringleader</h2><p>${on.length} gun${on.length>1?'s are':' is'} on you. Swing one onto someone else?</p>
+<div class="btns">${on.map(p=>`<button class="btn" data-act="bpick" data-v="${p.id}">${nm(p.id)}'s gun</button>`).join('')}<button class="btn" data-act="bskip">Leave it</button></div>`;
+    return `<h2>Point ${nm(S.bossPick)}'s gun at…</h2><div class="btns">${alive().filter(p=>p.id&&p.id!==S.bossPick).map(p=>`<button class="btn" data-act="bto" data-v="${p.id}">${nm(p.id)}</button>`).join('')}<button class="btn" data-act="bskip">Never mind</button></div>`;
+  }
+  if(ph==='nerve'){
+    const on=gunsOn(0),risk=1-on.reduce((m,a)=>m*(1-ratio(a)),1);
+    return `<h2>${on.length} gun${on.length>1?'s':''} on you</h2><p>Odds each is live, from their remaining rounds:</p>
+<div class="odds">${on.map(a=>`<div><span>${nm(a.id)}</span><span class="bar"><i style="width:${pct(ratio(a))}"></i></span><span>${pct(ratio(a))}</span></div>`).join('')}</div>
+<p>Chance you get hit: <strong>${pct(risk)}</strong>. You have ${me.wounds} wound${me.wounds===1?'':'s'}.${me.wounds===2?' One more and you\'re out.':''}</p>
+<div class="btns"><button class="btn go" data-act="hold">Hold your ground</button><button class="btn" data-act="duck">Hit the floor</button></div>`;
+  }
+  if(ph==='reveal')return `<h2>Bang!</h2><ol class="odds" style="margin:0;padding-left:18px">${S.rev.map(t=>`<li>${t}</li>`).join('')}</ol>
+<div class="btns"><button class="btn go" data-act="split">Split the loot</button></div>`;
+  if(ph==='split')return myTurn()?`<h2>Your pick</h2><p>Tap a prize on the table.${me.wounds?' Bandages heal one wound.':''}</p>`:`<h2>${nm(S.order[S.turn])} is choosing…</h2><p>Order: ${S.order.map(nm).join(', ')}.</p>`;
+  if(ph==='done'){
+    const end=S.round>=ROUNDS||me.out||alive().length<=1;
+    return `<h2>${me.out?'You\'re done for':end?'That was the last heist':`Heist ${S.round} is over`}</h2><p>${S.loot.length?`${S.loot.length} prize${S.loot.length>1?'s':''} left on the table for next time.`:'The table is clean.'}</p>
+<div class="btns"><button class="btn go" data-act="next">${end?'See who wins':'Next heist'}</button></div>`;
+  }
+  const st=standings(),w=st[0];
+  return `<h2>${w.id===0&&!w.out?'You win!':w.out?'Nobody survived':`${nm(w.id)} wins`}</h2>
+<div class="stand">${st.map((p,i)=>`<div class="${i===0&&!p.out?'win':''}"><span>${nm(p.id)}${p.out?' (out)':''}</span><span>$${p.money}k</span></div>`).join('')}</div>
+<div class="btns"><button class="btn go" data-act="new">Play again</button></div>`;
+}
+function render(){
+  $('status').textContent=S.phase==='over'?'Game over':`Heist ${S.round} of ${ROUNDS}`;
+  $('opp').innerHTML=S.players.filter(p=>p.id).map(card).join('');
+  $('mycard').innerHTML=card(P(0));
+  $('pot').innerHTML=S.loot.length?S.loot.map(x=>`<button class="loot" data-take="${x.id}" ${myTurn()?'':'disabled'}>${icon(x)}<span>${x.k==='med'?'Bandages':`$${x.v}k`}</span></button>`).join(''):'<p>Nothing left.</p>';
+  const tot=S.loot.reduce((s,x)=>s+x.v,0);
+  $('tblnote').textContent=S.loot.length?`$${tot}k in cash and gold${S.loot.some(x=>x.k==='med')?', plus bandages':''}.`:'';
+  $('panel').innerHTML=panel();
+  $('log').innerHTML=S.log.slice(0,30).map(t=>`<li>${t}</li>`).join('');
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  tick();
+}
+function tick(){
+  clearTimeout(timer);
+  if(S.phase==='split'&&!myTurn()){
+    timer=setTimeout(()=>{const i=S.order[S.turn];take(i,botPick(P(i)));render()},matchMedia('(prefers-reduced-motion: reduce)').matches?250:750);
+  }
+}
+function act(a,v){
+  const me=P(0);
+  if(a==='new'){newGame();}
+  else if(a==='load'&&S.phase==='load'){if(me[v]>0){me.load=v;S.phase='aim'}}
+  else if(a==='aim'&&S.phase==='aim'){me.aim=+v;say(`Guns up: ${alive().map(p=>`${nm(p.id)} → ${ob(p.aim)}`).join(', ')}.`);afterAim()}
+  else if(a==='bpick'&&S.phase==='boss')S.bossPick=+v;
+  else if(a==='bto'&&S.phase==='boss'){P(S.bossPick).aim=+v;say(`You make ${nm(S.bossPick)} swing onto ${ob(+v)}.`);S.bossPick=null;goNerve()}
+  else if(a==='bskip'&&S.phase==='boss'){if(S.bossPick!=null)S.bossPick=null;else goNerve()}
+  else if((a==='hold'||a==='duck')&&S.phase==='nerve'){me.duck=a==='duck';resolve()}
+  else if(a==='split'&&S.phase==='reveal')startSplit();
+  else if(a==='next'&&S.phase==='done')next();
+  else return;
+  render();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act],[data-take],.card.pick');if(!b)return;
+  if(b.dataset.take!=null){if(myTurn()){take(0,+b.dataset.take);render()}return}
+  if(b.dataset.act)return act(b.dataset.act,b.dataset.v);
+  act('aim',b.dataset.p);
+});
+document.addEventListener('keydown',e=>{const c=e.target.closest?.('.card.pick');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();act('aim',c.dataset.p)}});
+window.claude?.hot?.snapshot?.(()=>S);
+function start(d){
+  if(d&&d.players)S=d;
+  else{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.players&&s.phase)S=s}catch(e){}}
+  if(!S)newGame();
+  render();
+}
+window.__dms={get S(){return S},act,take,botPick,ratio};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
