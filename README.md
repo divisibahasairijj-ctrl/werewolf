@@ -11,3 +11,5 @@ Each heist: secretly load a live round or a blank, aim at a rival, then hold you
 ## Camera version (prototype)
 
 `ar.html` opens the phone's camera and draws a 3D gloved hand holding a revolver over the live view, first-person style. Load, fire (flash, recoil, sound), duck, and grab floating 3D loot. The gun's lighting follows the room's colours. Video stays on the device. No game rules or multiplayer yet.
+
+The hand and revolver are sculpted by `tools/sculpt.py` (needs numpy, scikit-image, fast-simplification), which writes `viewmodel.js`. Edit the shapes there and rerun it; don't edit `viewmodel.js` by hand.
