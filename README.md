@@ -26,6 +26,8 @@ npm test
 
 Phones only allow the camera on `https://` pages, so friends need a hosted copy, not your computer's local address. The `Dockerfile` runs on any host that takes a container and allows WebSockets. Run one instance only: tables live in memory, so a restart ends games in progress.
 
+`render.yaml` sets it up on Render's free plan: in Render choose New, Blueprint, then this repository and branch. A free service sleeps when idle and takes about a minute to wake.
+
 - `rules.js`: the rules, with no networking or timers.
 - `server.js`: tables, 4-letter codes, QR codes, the phase clock, reconnecting. Each phone is sent only what its player may know, so loads, targets and ducks can't be read early.
 - `play.js`: the phone screens, added on top of `ar.html` by the server.
