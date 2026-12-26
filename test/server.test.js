@@ -20,7 +20,7 @@ async function table(n) {
 }
 const bot = c => { c.on = m => { const g = m.game; if (!g || !g.waiting.includes(g.you)) return; const me = g.players[g.you];
   const o = g.players.filter(p => !p.out && p.id !== g.you);
-  c.send({ m: 'do', type: g.phase, v: { load: me.live ? 'live' : 'blank', aim: o[0].id, boss: null, nerve: Math.random() < .5, split: g.loot[0] && g.loot[0].id }[g.phase] }); }; };
+  c.send({ m: 'do', type: g.phase, v: { seat: 10, load: me.live ? 'live' : 'blank', aim: o[0].id, boss: null, nerve: Math.random() < .5, split: g.loot[0] && g.loot[0].id }[g.phase] }); }; };
 test('five phones play a whole game and never receive a secret early', async () => {
   const { cs } = await table(5); cs.forEach(bot); cs[1].send({ m: 'start' }); cs[0].send({ m: 'start' });
   await Promise.all(cs.map(c => c.until(m => m.game && m.game.phase === 'over')));

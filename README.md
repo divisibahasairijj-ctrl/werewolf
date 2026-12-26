@@ -30,6 +30,7 @@ Phones only allow the camera on `https://` pages, so friends need a hosted copy,
 
 - `rules.js`: the rules, with no networking or timers.
 - `server.js`: tables, 4-letter codes, QR codes, the phase clock, reconnecting. Each phone is sent only what its player may know, so loads, targets and ducks can't be read early.
+- `sense.js`: works out who a phone is pointing at. Everyone points at the middle of the circle once per game; the compass headings give the seating, and each "yes" corrects it. No faces or camera pictures are used.
 - `play.js`: the phone screens, added on top of `ar.html` by the server.
 
-The camera picture never leaves the phone. The server only receives a name and the player's choices.
+The camera picture never leaves the phone. The server only receives a name, one compass heading per game and the player's choices.

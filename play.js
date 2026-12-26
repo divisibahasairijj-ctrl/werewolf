@@ -28,6 +28,10 @@ css.textContent = `
 .dock .btns{display:flex;flex-wrap:wrap;gap:8px;max-width:min(66vw,340px)}
 .dock .btns .btn{min-width:0;flex:1 1 auto}
 .time{height:5px;border-radius:3px;background:#fff2;overflow:hidden;margin-top:8px}.time i{display:block;height:100%;width:100%;background:var(--brass);transform-origin:0 0}
+#pop{position:fixed;left:50%;transform:translateX(-50%);z-index:4;background:#1a0d08f2;border:2px solid var(--brass);border-radius:16px;padding:10px 12px;text-align:center;width:max-content;max-width:calc(100vw - 24px);animation:pop .16s ease-out}
+#pop[hidden]{display:none}#pop h2{font-size:22px;overflow-wrap:anywhere}#pop div{display:flex;gap:8px;margin-top:8px}#pop .btn{flex:1;min-width:92px;min-height:48px}
+#pop::after{content:"";position:absolute;left:50%;margin-left:-9px;border:9px solid #0000}#pop.up::after{top:100%;border-top-color:var(--brass)}#pop.down::after{bottom:100%;border-bottom-color:var(--brass)}
+@keyframes pop{from{opacity:0;transform:translateX(-50%) scale(.85)}}@media(prefers-reduced-motion:reduce){#pop{animation:none}}
 #count{position:fixed;inset:0;display:grid;place-items:center;font:400 150px/1 Rye,Georgia,serif;color:#fff;text-shadow:0 4px 24px #000;pointer-events:none}
 #hurt{position:fixed;inset:0;background:radial-gradient(#0000 25%,#c0180c);opacity:0;pointer-events:none;transition:opacity 1.6s}
 .tag{position:fixed;transform:translate(-50%,0);background:#000b;color:var(--brass);font-weight:700;font-size:14px;border-radius:99px;padding:1px 9px;pointer-events:none}
@@ -35,13 +39,15 @@ css.textContent = `
 .score{display:grid;gap:4px;margin-top:6px}.score div{display:flex;justify-content:space-between;gap:10px;padding:4px 10px;border-radius:8px;background:#2a1a12}.score div:first-child{background:var(--brass);color:#2a1606;font-weight:700}
 @media(max-height:700px){.lobby .big{font-size:34px}.lobby li{padding:3px 11px;font-size:14px}.lobby ul{gap:5px}}
 @media(max-height:520px) and (orientation:landscape){#intro .lobby{width:100%;max-width:700px;grid-template-columns:200px 1fr;align-items:center}.lobby>p:first-child{grid-column:1/-1}.lobby .qr{grid-row:2/span 5;width:190px}}
-body[data-phase=over] #crew{display:none}
+body:is([data-phase=over],[data-phase=seat]) #crew{display:none}
 @media(max-height:520px){#crew{right:auto;width:46vw}body[data-phase=reveal] #crew{display:none}.score{grid-template-columns:1fr 1fr}body[data-phase=over] .dock{width:auto}body[data-phase=over] .dock .say{width:min(72vw,560px);max-width:none}.score div:first-child{grid-column:1/-1}body:not([data-phase=split]) #crew:has(:nth-child(7)){width:60vw;grid-template-columns:repeat(3,1fr)}.dock .say{padding:7px 10px}}`;
 document.head.appendChild(css);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const crew = el('div'), hurt = el('div'), count = el('div'), tags = el('div');
 crew.id = 'crew'; hurt.id = 'hurt'; count.id = 'count';
 document.body.insertBefore(crew, $('intro')); document.body.insertBefore(tags, $('intro')); document.body.insertBefore(count, $('intro')); document.body.insertBefore(hurt, $('intro'));
+const pop = el('div'); pop.id = 'pop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); document.body.insertBefore(pop, $('intro'));
+const sense = new SENSE.Sensor();
 const kv = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 let token = kv.get('dms-token');
 if (!token) { token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); kv.set('dms-token', token); }
@@ -69,7 +75,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { aw
 const WHY = { name: 'Type your name first.', code: 'No table with that code. Check the letters.', playing: 'That table is mid-game. Join when it ends.', full: 'That table is full (8 players).', busy: 'Too many tables right now. Try again soon.', moved: 'You joined from another tab, so this one stopped.', bad: 'Something went wrong. Reload the page.' };
 function refused(why) { const sock = ws; ws = null; joined = false; S = null; sock && sock.close(); home(); problem(WHY[why] || WHY.bad); }
 function problem(t) { const e = $('err'); if (e) e.textContent = t; }
-let lock; async function awake() { try { if (joined || lock) lock = await navigator.wakeLock.request('screen'); } catch {} }
+let wake; async function awake() { try { if (joined || wake) wake = await navigator.wakeLock.request('screen'); } catch {} }
 
 /* ---------- first screen and lobby ---------- */
 const intro = $('intro').querySelector('.in');
@@ -83,7 +89,7 @@ function home() {
     const n = name.value.trim(); if (!n) { problem(WHY.name); name.focus(); return; }
     if (m === 'join' && !/^[a-z]{4}$/i.test(c.value.trim())) { problem('Type the 4-letter table code.'); c.focus(); return; }
     kv.set('dms-name', n); [...intro.querySelectorAll('button')].forEach(b => b.disabled = true);
-    await A.openCam(); awake();                        // still inside the tap, so phones allow it
+    sense.start(); await A.openCam(); awake();                        // still inside the tap, so phones allow it
     [...intro.querySelectorAll('button')].forEach(b => b.disabled = false);
     connect({ m, name: n, code: c.value.trim().toUpperCase() });
   };
@@ -164,13 +170,49 @@ let choose = null;                                     // { ids, pick } while th
 const pickCard = t => { const c = t && t.closest && t.closest('#crew [data-p]'), i = c ? +c.dataset.p : -1; if (choose && choose.ids.includes(i)) { A.au(); choose.pick(i); } };
 crew.addEventListener('pointerup', e => pickCard(document.elementFromPoint(e.clientX, e.clientY)));
 crew.addEventListener('click', e => { if (e.detail === 0) pickCard(e.target); });   // keyboard and screen readers
-function ask(ids, pick) { choose = { ids, pick }; for (const c of crew.children) { const on = ids.includes(+c.dataset.p); c.classList.toggle('pick', on); c.disabled = !on; } }
+function ask(ids, pick, say) { choose = { ids, say, pick: (i, sure) => { if (sense.yaw != null && table && (sure || Math.abs(sense.pitch) < 40)) table.learn(i, sense.yaw, sure); hidePop(); pick(i); } }; for (const c of crew.children) { const on = ids.includes(+c.dataset.p); c.classList.toggle('pick', on); c.disabled = !on; } }
+
+/* ---------- "Aim Budi?" ---------- */
+// The pop-up sits at the crosshair, so it is on whoever the player is really pointing at.
+let table = null, tableKey = '', lock = null, held = null, refused_ = [], refusedAt = 0, touching = false, senseWas = '';
+function hidePop() { pop.hidden = true; lock = held = null; refused_ = []; touching = false; }
+function seating(g) {
+  const k = g.players.map(p => p.seat).join() + g.you + (g.phase === 'seat');
+  if (k !== tableKey) { tableKey = k; table = g.phase === 'seat' ? null : new SENSE.Table(g.players.map(p => p.seat), g.you); }
+}
+function showPop(i) {
+  const h = el('h2', '', choose.say(S.game.players[i].name)), row = el('div'), yes = el('button', 'btn fire', 'Yes'), no = el('button', 'btn', 'No');
+  yes.onclick = () => { if (choose && choose.ids.includes(i)) { A.au(); choose.pick(i, true); } };
+  no.onclick = () => { const r = [...refused_, i]; hidePop(); refused_ = r; refusedAt = sense.yaw; };
+  row.append(yes, no); pop.replaceChildren(h, row); pop.setAttribute('aria-label', h.textContent);
+  pop.hidden = false; pop.style.animation = 'none'; void pop.offsetWidth; pop.style.animation = '';
+  const c = $('cross').getBoundingClientRect(), up = c.top - pop.offsetHeight - 14 > crew.getBoundingClientRect().bottom || innerHeight < 520;
+  pop.className = up ? 'up' : 'down'; pop.style.top = Math.max(6, up ? c.top - pop.offsetHeight - 14 : c.bottom + 14) + 'px';
+  try { navigator.vibrate && navigator.vibrate(25); } catch {}
+}
+pop.addEventListener('pointerdown', () => { touching = true; });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { touching = false; }, 60));
+function look() {
+  if (S && S.game && S.game.phase === 'seat' && sense.state !== senseWas) { senseWas = sense.state; key = ''; paint(S); }
+  if (!choose || !table || sense.yaw == null || Math.abs(sense.pitch) > 40) { if (!pop.hidden && !touching) { pop.hidden = true; lock = held = null; } return; }
+  if (touching) return;                                // never swap names under a finger
+  if (refused_.length && Math.abs(SENSE.wrap(sense.yaw - refusedAt)) > 20) refused_ = [];
+  const near = table.near(sense.yaw, choose.ids.filter(i => !refused_.includes(i))), cur = near.find(x => x.j === lock);
+  // stay on the current person until someone else is clearly closer
+  const best = cur && near[0].off > cur.off - 4 ? cur : near[0], j = best ? best.j : null, now = performance.now();
+  if (j === lock) { held = null; return; }
+  if (!held || held.j !== j) { held = { j, at: now }; return; }
+  if (now - held.at < 300) return;
+  lock = j; held = null; if (j == null) pop.hidden = true; else showPop(j);
+}
+setInterval(look, 60);
 
 function paint(m) {
   const g = m && m.game; crew.replaceChildren(); tags.replaceChildren(); count.textContent = '';
   document.body.dataset.phase = g ? g.phase : '';
-  document.body.classList.toggle('aiming', !!g && ['aim', 'boss', 'nerve', 'count'].includes(g.phase));
-  if (!g) { $('dock').replaceChildren(); key = ''; return; }
+  document.body.classList.toggle('aiming', !!g && ['seat', 'aim', 'boss', 'nerve', 'count'].includes(g.phase));
+  if (!g) { $('dock').replaceChildren(); key = ''; choose = null; hidePop(); return; }
+  seating(g);
   const me = g.players[g.you], ammo = p => '●'.repeat(p.live) + '○'.repeat(p.blank);
   for (const p of g.players) {
     const on = !p.out && p.id !== g.you && p.aim === g.you && ['boss', 'nerve', 'count'].includes(g.phase);
@@ -189,27 +231,32 @@ function paint(m) {
   for (const x of g.phase === 'split' ? g.loot.slice(0, 15) : []) { const t = el('span', 'tag' + (g.turn === g.you ? ' can' : ''), price(x)); t.dataset.id = x.id; tags.append(t); }
   // rebuild the buttons only when something changed for this player, so a tap is never lost
   const k = JSON.stringify([g.round, g.phase, g.turn, g.waiting.includes(g.you), g.waiting.length, g.players.map(p => p.aim), me.out, m.host === m.you, m.seats.map(s => s.on), g.events.length]);
-  if (k === key) { if (choose) ask(choose.ids, choose.pick); return; }
+  if (k === key) { if (choose) for (const c of crew.children) { const on = choose.ids.includes(+c.dataset.p); c.classList.toggle('pick', on); c.disabled = !on; } return; }
   key = k; swing = null; dock(m, g, me);
 }
 let swing = null;
 const names = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
 function dock(m, g, me) {
   const D = $('dock'), say = el('div', 'say'), btns = el('div', 'btns'), my = g.waiting.includes(g.you);
-  choose = null; for (const c of crew.children) { c.classList.remove('pick'); c.disabled = true; }
+  choose = null; hidePop(); for (const c of crew.children) { c.classList.remove('pick'); c.disabled = true; }
   const head = t => say.append(el('h2', '', t)), p = (t, c) => say.append(el('p', c || '', t));
   const btn = (t, f, c) => { const b = el('button', 'btn ' + (c || ''), t); b.onclick = () => { A.au(); f(); }; btns.append(b); };
   const waitFor = () => p('Waiting for ' + names(g.waiting.map(i => who(i))) + '.');
   const others = g.players.filter(x => !x.out && x.id !== g.you), gun = others.filter(x => x.aim === g.you);
   const pot = () => { const c = g.loot.reduce((a, x) => a + x.v, 0), h = g.loot.filter(x => x.k === 'med').length; return `On the table: $${c}k${h ? ` and ${h} bandage${h > 1 ? 's' : ''}` : ''}.`; };
-  if (g.phase === 'load') {
+  if (g.phase === 'seat') {
+    if (!my) { head('Got it'); waitFor(); }
+    else if (sense.state === 'ok') { head('Point at the middle'); p('Everyone aims at the centre of the circle, then taps. That\'s how your phone learns who sits where.'); btn('I\'m pointing at it', () => { if (sense.yaw != null) act('seat', sense.yaw % 360); }, 'fire'); }
+    else if (sense.state === 'flat') { head('Lower your phone'); p('Tilt it as if you were reading a message, so the compass can settle.'); btn('Skip', () => act('seat', null)); }
+    else { head('No compass yet'); p('This phone isn\'t sharing its direction. You can still play by tapping names.'); btn('Play by tapping names', () => act('seat', null)); }
+  } else if (g.phase === 'load') {
     head(`Heist ${g.round} of ${g.rounds}`); p(pot());
     if (my) { btn(`Live (${me.live})`, () => act('load', 'live'), 'live2'); btn(`Blank (${me.blank})`, () => act('load', 'blank'), 'blank'); if (!me.live) btns.children[0].disabled = true; if (!me.blank) btns.children[1].disabled = true; } else waitFor();
   } else if (g.phase === 'aim') {
-    if (my) { head('Aim at someone'); p('Point your phone at them, then tap their name above.'); ask(others.map(x => x.id), i => act('aim', i)); } else { head(me.out ? 'Guns are coming up' : `Aiming at ${who(me.aim)}`); waitFor(); }
+    if (my) { head('Aim at someone'); p(sense.yaw != null && me.seat != null ? 'Point your phone at them, or tap their name above.' : 'Point your phone at them, then tap their name above.'); ask(others.map(x => x.id), i => act('aim', i), n => `Aim ${n}?`); } else { head(me.out ? 'Guns are coming up' : `Aiming at ${who(me.aim)}`); waitFor(); }
   } else if (g.phase === 'boss') {
-    if (my && swing == null) { head('You\'re the Ringleader'); p('You may move one gun off you. Tap whose gun to move.'); ask(gun.map(x => x.id), i => { swing = i; dock(m, g, me); }); btn('Leave them', () => act('boss', null)); }
-    else if (my) { head(`Point ${who(swing)}'s gun at`); p('Tap a name above.'); ask(others.filter(x => x.id !== swing).map(x => x.id), i => act('boss', { gun: swing, to: i })); btn('Back', () => { swing = null; dock(m, g, me); }); }
+    if (my && swing == null) { head('You\'re the Ringleader'); p('You may move one gun off you. Point at its owner or tap their name.'); ask(gun.map(x => x.id), i => { swing = i; dock(m, g, me); }, n => `Move ${n}'s gun?`); btn('Leave them', () => act('boss', null)); }
+    else if (my) { head(`Point ${who(swing)}'s gun at`); p('Point at someone or tap their name.'); ask(others.filter(x => x.id !== swing).map(x => x.id), i => act('boss', { gun: swing, to: i }), n => `Onto ${n}?`); btn('Back', () => { swing = null; dock(m, g, me); }); }
     else { head('Guns up'); p(`${Who(g.boss)}, the Ringleader, may swing one gun away.`); }
   } else if (g.phase === 'nerve') {
     if (gun.length && !me.out) {

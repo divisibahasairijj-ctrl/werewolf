@@ -6,7 +6,7 @@ const { Game, MAX_PLAYERS } = require('./rules');
 
 const PORT = process.env.PORT || 7860;
 const SPEED = Number(process.env.SPEED) || 1;          // tests run the clock faster
-const SECONDS = { load: 40, aim: 40, boss: 20, nerve: 20, count: 3.4, reveal: 9, split: 20, done: 5 };
+const SECONDS = { seat: 45, load: 40, aim: 40, boss: 20, nerve: 20, count: 3.4, reveal: 9, split: 20, done: 5 };
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';                // no vowels: no accidental words
 const rooms = new Map();
 
@@ -17,8 +17,8 @@ function file(url, name, edit = s => s) {
   const raw = Buffer.from(edit(fs.readFileSync(path.join(__dirname, name), 'utf8')));
   files[url] = { raw, gz: zlib.gzipSync(raw), type: TYPES[name.split('.').pop()], tag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"' };
 }
-file('/', 'ar.html', s => s.replace('<script src="viewmodel.js">', '<script>window.PLAY=1</script>\n<script src="viewmodel.js">').replace('</body>', '<script src="play.js"></script>\n</body>'));
-for (const f of ['viewmodel.js', 'loot.js', 'play.js']) file('/' + f, f);
+file('/', 'ar.html', s => s.replace('<script src="viewmodel.js">', '<script>window.PLAY=1</script>\n<script src="viewmodel.js">').replace('</body>', '<script src="sense.js"></script>\n<script src="play.js"></script>\n</body>'));
+for (const f of ['viewmodel.js', 'loot.js', 'sense.js', 'play.js']) file('/' + f, f);
 
 const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0], f = files[url], qr = /^\/qr\/([A-Z]{4})\.svg$/.exec(url);

@@ -9,10 +9,10 @@ const AFTER_SHOT = ['reveal', 'split', 'done', 'over'];
 class Game {
   constructor(names, rnd = Math.random) {
     this.rnd = rnd;
-    this.players = names.map((name, id) => ({ id, name, live: 3, blank: 4, wounds: 0, money: 0, out: false, load: null, aim: null, duck: null, hit: false }));
+    this.players = names.map((name, id) => ({ id, name, seat: undefined, live: 3, blank: 4, wounds: 0, money: 0, out: false, load: null, aim: null, duck: null, hit: false }));
     this.round = 0; this.loot = []; this.deck = []; this.nextId = 1;
     this.boss = this.pick(names.length);
-    this.startRound();
+    this.startRound(); this.phase = 'seat';
   }
   pick(n) { return Math.floor(this.rnd() * n); }
   alive() { return this.players.filter(p => !p.out); }
@@ -36,6 +36,7 @@ class Game {
   /** Players the current phase is waiting for. */
   pending() {
     switch (this.phase) {
+      case 'seat': return this.players.filter(p => p.seat === undefined).map(p => p.id);
       case 'load': return this.alive().filter(p => !p.load).map(p => p.id);
       case 'aim': return this.alive().filter(p => p.aim === null).map(p => p.id);
       case 'boss': return this.bossDone ? [] : [this.boss];
@@ -50,6 +51,9 @@ class Game {
     if (type !== this.phase || !this.pending().includes(i)) return false;
     const p = this.players[i], target = t => Number.isInteger(t) && this.players[t] && !this.players[t].out;
     switch (type) {
+      case 'seat':                                     // compass heading towards the middle, or null if the phone has none
+        if (v !== null && !(typeof v === 'number' && v >= 0 && v < 360)) return false;
+        p.seat = v; return true;
       case 'load':
         if ((v !== 'live' && v !== 'blank') || p[v] < 1) return false;
         p.load = v; return true;
@@ -81,7 +85,8 @@ class Game {
   /** Plays for someone who ran out of time or lost their connection. */
   auto(i) {
     const p = this.players[i];
-    if (this.phase === 'load') this.input(i, 'load', this.pick(p.live + p.blank) < p.live ? 'live' : 'blank');
+    if (this.phase === 'seat') this.input(i, 'seat', null);
+    else if (this.phase === 'load') this.input(i, 'load', this.pick(p.live + p.blank) < p.live ? 'live' : 'blank');
     else if (this.phase === 'aim') { const o = this.alive().filter(x => x.id !== i); this.input(i, 'aim', o[this.pick(o.length)].id); }
     else if (this.phase === 'boss') this.input(i, 'boss', null);
     else if (this.phase === 'nerve') this.input(i, 'nerve', true);
@@ -95,6 +100,7 @@ class Game {
     if (this.pending().length) return;
     const nerveOrCount = () => { this.phase = 'nerve'; if (!this.pending().length) this.phase = 'count'; };
     switch (this.phase) {
+      case 'seat': this.phase = 'load'; break;
       case 'load': this.phase = 'aim'; break;
       case 'aim':
         if (this.gunsOn(this.boss).length && this.alive().length > 2) this.phase = 'boss'; else nerveOrCount();
@@ -135,7 +141,7 @@ class Game {
       phase: this.phase, round: this.round, rounds: ROUNDS, boss: this.boss, you: i, loot: this.loot, events: this.events,
       turn: this.phase === 'split' ? this.order[this.turn] : null, order: this.order, waiting: wait,
       players: this.players.map(p => ({
-        id: p.id, name: p.name, live: p.live, blank: p.blank, wounds: p.wounds, money: p.money, out: p.out,
+        id: p.id, name: p.name, seat: p.seat === undefined ? null : p.seat, live: p.live, blank: p.blank, wounds: p.wounds, money: p.money, out: p.out,
         aim: aims || p.id === i ? p.aim : null, load: shot || p.id === i ? p.load : null,
         duck: shot || p.id === i ? p.duck : null, hit: shot && p.hit,
       })),
