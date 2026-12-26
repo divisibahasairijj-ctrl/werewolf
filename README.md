@@ -13,3 +13,21 @@ Each heist: secretly load a live round or a blank, aim at a rival, then hold you
 `ar.html` opens the phone's camera and draws a 3D gloved hand holding a revolver over the live view, first-person style. Load, fire (flash, recoil, sound), duck, and grab floating 3D loot. The gun's lighting follows the room's colours. Video stays on the device. No game rules or multiplayer yet.
 
 The hand and revolver are sculpted by `tools/sculpt.py` (needs numpy, scikit-image, fast-simplification), which writes `viewmodel.js`; the loot comes from the same script and goes to `loot.js`. Edit the shapes there and rerun it (`python3 tools/sculpt.py loot` for loot only); don't edit the generated files by hand.
+
+## Playing with friends (multiplayer)
+
+`ar.html` opened by itself is a practice range. Served by `server.js` it becomes the real game: 2 to 8 people in one room, each on their own phone.
+
+```
+npm install
+npm start        # http://localhost:7860
+npm test
+```
+
+Phones only allow the camera on `https://` pages, so friends need a hosted copy, not your computer's local address. The `Dockerfile` runs on any host that takes a container and allows WebSockets. Run one instance only: tables live in memory, so a restart ends games in progress.
+
+- `rules.js`: the rules, with no networking or timers.
+- `server.js`: tables, 4-letter codes, QR codes, the phase clock, reconnecting. Each phone is sent only what its player may know, so loads, targets and ducks can't be read early.
+- `play.js`: the phone screens, added on top of `ar.html` by the server.
+
+The camera picture never leaves the phone. The server only receives a name and the player's choices.

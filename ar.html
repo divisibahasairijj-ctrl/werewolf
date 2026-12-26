@@ -103,7 +103,7 @@ async function openCam(){
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
     video.srcObject=stream;await video.play().catch(()=>{});
-    $('intro').style.display='none';camStatus();setTimeout(env,500);
+    if(!window.PLAY)$('intro').style.display='none';camStatus();setTimeout(env,500);return true;
   }catch(e){
     stream=null;camStatus();
     $('camnote').textContent=e&&e.name==='NotFoundError'?'No camera found on this device. You can still try the gun without it.':'The camera isn\'t available here. If you just allowed it, tap Open camera again. In the Claude app it can\'t be used: open this link in Safari or Chrome instead.';
@@ -274,13 +274,14 @@ function dropLoot(){
   }
   msg('Tap a prize to grab it');
 }
-const vt=new T.Vector3();
+const vt=new T.Vector3(),FLY=new T.Vector3(-.25,-.45,-.5);
 cv.addEventListener('pointerup',e=>{
   au();
   // forgiving tap: the closest prize within a thumb's width
   let g=null,best=Math.max(60,innerHeight*.085);
   for(const o of loot){if(o.userData.fly)continue;vt.copy(o.position);cam.localToWorld(vt).project(cam);
     const d=Math.hypot((vt.x+1)/2*innerWidth-e.clientX,(1-vt.y)/2*innerHeight-e.clientY);if(d<best){best=d;g=o}}
+  if(g&&window.PLAY){PLAY.tapLoot&&PLAY.tapLoot(g);return}
   if(g){g.userData.fly=.001;clk(0,.3);
     if(g.userData.k==='med')msg('Bandages: heals one wound');else{st.money+=g.userData.v;$('cash').textContent=`$${st.money}k`;msg(`+$${g.userData.v}k`)}}
 });
@@ -288,6 +289,7 @@ cv.addEventListener('pointerup',e=>{
 /* ---------- actions ---------- */
 let loadT=0,trigT=0,recoil=0,drumSpin=0,sway=0,duckT=0,flashT=0;
 function dock(){
+  if(window.PLAY)return;
   const d=$('dock');
   if(st.duck){d.innerHTML='<button class="btn fire" data-a="up">Get up</button>';return}
   if(!st.load){
@@ -296,10 +298,8 @@ function dock(){
   }
   d.innerHTML=`<button class="btn fire" data-a="fire">Fire</button><button class="btn" data-a="duck">Hit the floor</button>`;
 }
-function act(a){
-  au();
-  if(a==='live'||a==='blank'){if(!st[a])return;st[a]--;st.load=a;st.cocked=true;drumSpin=1;spin();loadT=1;msg(a==='live'?'Live round loaded':'Blank loaded');ammo()}
-  else if(a==='fire'&&st.load){
+function loadGun(a){st.load=a;st.cocked=true;drumSpin=1;loadT=1;spin()}
+function fireGun(){
     st.cocked=false;
     if(st.load==='live'){bang();recoil=1;flashT=.08;fl.visible=true;mzl.intensity=6;const f=$('flash');f.style.transition='none';f.style.opacity=.55;requestAnimationFrame(()=>{f.style.transition='opacity .25s';f.style.opacity=0});
       if(!RM){const s=$('stage');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
@@ -307,6 +307,10 @@ function act(a){
     else{clk(0,.6);recoil=.15;msg('Click. A blank.')}
     st.load=null;trigT=1;
   }
+function act(a){
+  au();
+  if(a==='live'||a==='blank'){if(!st[a])return;st[a]--;loadGun(a);msg(a==='live'?'Live round loaded':'Blank loaded');ammo()}
+  else if(a==='fire'&&st.load)fireGun();
   else if(a==='duck'){st.duck=true;$('floor').style.display='grid'}
   else if(a==='up'){st.duck=false;$('floor').style.display='none'}
   else if(a==='reset'){st.live=3;st.blank=4;ammo()}
@@ -333,7 +337,7 @@ function frame(now){
   // slow phone: render fewer pixels
   if(ms<200){slow+=(ms-slow)*.03;if(slow>30&&renderer.getPixelRatio()>1&&time>quality){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.5));resize();quality=time+3}}
  const k=1-Math.pow(.002,dt);
-  recoil=Math.max(0,recoil-dt*3.2);duckT+=((st.duck?1:0)-duckT)*k;
+  recoil=Math.max(0,recoil-dt*3.2);duckT+=((st.duck?1:st.low?.62:0)-duckT)*k;
   const br=RM?0:Math.sin(time*1.3)*.004,bs=RM?0:Math.sin(time*.7)*.006;
   rig.position.set(base.x+bs,base.y+br-duckT*.35+recoil*.02,base.z+recoil*.06);
   rig.rotation.set(recoil*.55+br*.5,-.05+bs*.3,duckT*.4);
@@ -351,15 +355,30 @@ function frame(now){
   mzl.intensity=Math.max(0,mzl.intensity-dt*60);mzl.position.set(base.x,base.y+.05,base.z-.3);
   for(let i=smoke.length-1;i>=0;i--){const p=smoke[i],u=p.userData;u.t-=dt*.8;p.position.addScaledVector(u.v,dt);p.scale.setScalar(.04+(1-u.t)*.17);p.material.opacity=Math.max(0,u.t*.35);if(u.t<=0){cam.remove(p);p.material.dispose();smoke.splice(i,1)}}
   for(let i=loot.length-1;i>=0;i--){const g=loot[i],u=g.userData;u.t+=dt;
-    if(u.fly){u.fly+=dt*2.2;const t=Math.min(1,u.fly);g.position.lerp(new T.Vector3(-.25,-.45,-.5),t*.35);g.scale.setScalar(Math.max(.01,1-t));if(t>=1){cam.remove(g);loot.splice(i,1)}continue}
-    g.scale.setScalar(g.scale.x+(1-g.scale.x)*k);g.rotation.y+=dt*.8;g.position.y+=Math.sin(u.t*2)*.0006}
+    if(u.fly){u.fly+=dt*2.2;const t=Math.min(1,u.fly);g.position.lerp(u.to||FLY,t*.35);g.scale.setScalar(Math.max(.01,1-t));if(t>=1){cam.remove(g);loot.splice(i,1)}continue}
+    g.scale.setScalar(g.scale.x+((u.sc||1)-g.scale.x)*k);g.rotation.y+=dt*.8;g.position.y+=Math.sin(u.t*2)*.0006}
   renderer.render(scene,cam);
   requestAnimationFrame(frame);
 }
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?70:52;cam.updateProjectionMatrix();base=BASE[w<h?1:0]}
 addEventListener('resize',resize);
 resize();ammo();camStatus();dock();requestAnimationFrame(frame);
-window.__ar={mkLoot,cam,act,st,openCam,rig,gun,setBase:v=>{base=v}};
+window.__ar={mkLoot,cam,act,st,openCam,rig,gun,loot,setBase:v=>{base=v},
+  au,clk,msg,ammo,loadGun,fireGun,
+  // lay prizes out in a grid that fits the screen, keeping the ones already there
+  layLoot(items,top,bottom){
+    const n=items.length,tall=innerWidth<innerHeight,cols=tall?(n>6?3:2):Math.min(5,Math.max(3,Math.ceil(n/3))),gap=tall?(cols===3?.118:.17):.2,sc=tall?(cols===3?.68:1):.72,half=.64*Math.tan(cam.fov*Math.PI/360),px=2*half/innerHeight,rows=Math.ceil(n/cols),
+      y0=tall?Math.min(.13,half-top*px-.05*sc):.13,rowH=Math.min(.125*Math.max(.8,sc),(y0+.05*sc-half+bottom*px)/rows);
+    items.forEach((x,i)=>{
+      let g=loot.find(g=>g.userData.id===x.id);
+      if(!g){g=mkLoot(x.k,x.v);g.userData.id=x.id;g.rotation.set(.4,R()*6,0);g.scale.setScalar(.01);cam.add(g);loot.push(g)}
+      const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols);
+      if(!g.userData.fly){g.userData.sc=sc;g.position.set((i%cols-(inRow-1)/2)*gap*(tall?1:.72)+(tall?0:.24*innerWidth/innerHeight/2),y0-row*rowH,-.64)}
+    });
+  },
+  grab(id,mine){const g=loot.find(g=>g.userData.id===id);if(!g||g.userData.fly)return;g.userData.fly=.001;if(!mine)g.userData.to=new T.Vector3((R()-.5)*.8,.6,-1.2);clk(0,.3)},
+  clearLoot(){for(const g of loot.splice(0))cam.remove(g)},
+  where(g){vt.copy(g.position);vt.y-=.052*(g.userData.sc||1);cam.localToWorld(vt).project(cam);return [(vt.x+1)/2*innerWidth,(1-vt.y)/2*innerHeight]}};
 }
 </script>
 </body>

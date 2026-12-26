@@ -1,0 +1,10 @@
+{
+  "name": "dead-mans-split",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Camera standoff bluffing game for friends in one room",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "qrcode": "^1.5.4", "ws": "^8.18.0" }
+}
