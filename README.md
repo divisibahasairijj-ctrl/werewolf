@@ -7,3 +7,7 @@ Each heist: secretly load a live round or a blank, aim at a rival, then hold you
 ## 3D version
 
 `3d.html` is the same game in first person: a lamp-lit saloon table built in Three.js, your revolver in hand, outlaws who physically aim at each other, and loot you grab off the table. Drag to look; put the crosshair on an outlaw to get the "Aim?" prompt.
+
+## Camera version (prototype)
+
+`ar.html` opens the phone's camera and draws a 3D gloved hand holding a revolver over the live view, first-person style. Load, fire (flash, recoil, sound), duck, and grab floating 3D loot. The gun's lighting follows the room's colours. Video stays on the device. No game rules or multiplayer yet.
