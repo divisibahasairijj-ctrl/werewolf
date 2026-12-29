@@ -18,13 +18,20 @@ The hand and revolver are sculpted by `tools/sculpt.py` (needs numpy, scikit-ima
 
 `ar.html` opened by itself is a practice range. Served by `server.js` it becomes the real game: 2 to 8 people in one room, each on their own phone.
 
+### Run it from a laptop
+
+Needs [Node.js](https://nodejs.org) 18 or newer and an internet connection.
+
 ```
 npm install
-npm start        # http://localhost:7860
-npm test
+npm run play
 ```
 
-Phones only allow the camera on `https://` pages, so friends need a hosted copy, not your computer's local address. The `Dockerfile` runs on any host that takes a container and allows WebSockets. Run one instance only: tables live in memory, so a restart ends games in progress.
+It prints a QR code and an `https` link that works while the window is open. The game runs on the laptop; the link is a free Cloudflare quick tunnel, because phones only allow the camera and compass on `https://` pages. The link is new each time and anyone who has it can open the game. `npm start` runs the server alone on http://localhost:7860, and `npm test` runs the tests.
+
+### Host it
+
+The `Dockerfile` runs on any host that takes a container and allows WebSockets. Run one instance only: tables live in memory, so a restart ends games in progress.
 
 `render.yaml` sets it up on Render's free plan: in Render choose New, Blueprint, then this repository and branch. A free service sleeps when idle and takes about a minute to wake.
 
