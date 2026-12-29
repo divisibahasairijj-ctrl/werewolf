@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Table marker</title>
+<style>html,body{margin:0;height:100%;background:#fff;overflow:hidden;touch-action:none}img{position:fixed;inset:0;margin:auto;width:min(100vw,100dvh);display:block;image-rendering:pixelated}
+p{position:fixed;left:8px;bottom:6px;margin:0;font:12px/1.35 system-ui,sans-serif;color:#767676;max-width:13vw}@media(orientation:portrait){p{max-width:none;right:8px}}</style></head>
+<body><img src="/marker.png" alt="Black and white table marker"><p>Lay flat in the middle, brightness up. Don't move it during a game.</p>
+<script>
+// keep the screen on; some browsers only allow it after a tap
+let lock=null;async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch{}}
+awake();addEventListener('pointerdown',awake);document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});
+</script></body></html>

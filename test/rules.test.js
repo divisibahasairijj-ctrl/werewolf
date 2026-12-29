@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert');
 const { Game } = require('../rules');
-const seated = () => { const g = new Game(['A', 'B', 'C']); for (const i of [0, 1, 2]) g.input(i, 'seat', i * 120); g.advance(); return g; };
+const seated = () => { const g = new Game(['A', 'B', 'C']); for (const i of [0, 1, 2]) g.input(i, 'seat', [i * 120, 6]); g.advance(); return g; };
 test('4000 random games with 2-8 players all finish and stay consistent', () => {
   for (let n = 0; n < 4000; n++) {
     const size = 2 + n % 7, g = new Game(Array.from({ length: size }, (_, i) => 'P' + i));
@@ -26,7 +26,7 @@ test('nobody can see a secret before the reveal', () => {
   g.input(0, 'nerve', true); assert.equal(g.view(1).players[0].duck, null);
 });
 test('illegal moves are refused', () => {
-  const s = new Game(['A', 'B', 'C']); for (const v of [360, -1, '5', NaN, undefined, {}]) assert.equal(s.input(0, 'seat', v), false);
+  const s = new Game(['A', 'B', 'C']); for (const v of [360, '5', NaN, undefined, {}, [360, 5], [10, 0], [10, NaN], [1], [1, 2, 3], ['1', 2]]) assert.equal(s.input(0, 'seat', v), false);
   const g = seated();
   for (const [t, v] of [['aim', 1], ['load', 'x'], ['load', null], ['split', 1]]) assert.equal(g.input(0, t, v), false);
   for (const i of [0, 1, 2]) g.input(i, 'load', 'blank');

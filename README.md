@@ -29,6 +29,10 @@ npm run play
 
 It prints a QR code and an `https` link that works while the window is open. The game runs on the laptop; the link is a free Cloudflare quick tunnel, because phones only allow the camera and compass on `https://` pages. The link is new each time and anyone who has it can open the game. `npm start` runs the server alone on http://localhost:7860, and `npm test` runs the tests.
 
+### The iPad in the middle
+
+Open the game's link on an iPad and tap "This is the iPad in the middle" (or go to `/marker`, or show `marker.png` full screen; it never changes). Lay it flat in the middle with the brightness up. At the start of a game everyone aims at it once. Any tablet or an A4 print works too, and without one you can play by tapping names.
+
 ### Host it
 
 The `Dockerfile` runs on any host that takes a container and allows WebSockets. Run one instance only: tables live in memory, so a restart ends games in progress.
@@ -37,7 +41,8 @@ The `Dockerfile` runs on any host that takes a container and allows WebSockets. 
 
 - `rules.js`: the rules, with no networking or timers.
 - `server.js`: tables, 4-letter codes, QR codes, the phase clock, reconnecting. Each phone is sent only what its player may know, so loads, targets and ducks can't be read early.
-- `sense.js`: works out who a phone is pointing at. Everyone points at the middle of the circle once per game; the compass headings give the seating, and each "yes" corrects it. No faces or camera pictures are used.
+- `marker.js`: finds the table marker (`marker.png`) in the camera picture, on the phone.
+- `sense.js`: turns the marker's shape into the player's seat, then uses the gyro to keep loot and names fixed in the room and to know who a phone is pointing at. No compass and no faces. `node test/scene.js 1.4 .45` measures it on simulated pictures (metres away, metres above the table).
 - `play.js`: the phone screens, added on top of `ar.html` by the server.
 
-The camera picture never leaves the phone. The server only receives a name, one compass heading per game and the player's choices.
+The camera picture never leaves the phone. The server only receives a name, where each player sits around the marker and the player's choices.

@@ -279,7 +279,7 @@ cv.addEventListener('pointerup',e=>{
   au();
   // forgiving tap: the closest prize within a thumb's width
   let g=null,best=Math.max(60,innerHeight*.085);
-  for(const o of loot){if(o.userData.fly)continue;vt.copy(o.position);cam.localToWorld(vt).project(cam);
+  for(const o of loot){if(o.userData.fly||!o.visible)continue;vt.copy(o.position);cam.localToWorld(vt).project(cam);
     const d=Math.hypot((vt.x+1)/2*innerWidth-e.clientX,(1-vt.y)/2*innerHeight-e.clientY);if(d<best){best=d;g=o}}
   if(g&&window.PLAY){PLAY.tapLoot&&PLAY.tapLoot(g);return}
   if(g){g.userData.fly=.001;clk(0,.3);
@@ -354,7 +354,12 @@ function frame(now){
   if(flashT>0){flashT-=dt;fl.scale.setScalar(.8+R()*.5);flS.material.rotation=R()*6;if(flashT<=0){fl.visible=false}}
   mzl.intensity=Math.max(0,mzl.intensity-dt*60);mzl.position.set(base.x,base.y+.05,base.z-.3);
   for(let i=smoke.length-1;i>=0;i--){const p=smoke[i],u=p.userData;u.t-=dt*.8;p.position.addScaledVector(u.v,dt);p.scale.setScalar(.04+(1-u.t)*.17);p.material.opacity=Math.max(0,u.t*.35);if(u.t<=0){cam.remove(p);p.material.dispose();smoke.splice(i,1)}}
+  // in a game the prizes can be pinned to a spot in the room: look away and they are gone
+  const pin=window.PLAY&&PLAY.pin?PLAY.pin():null,hh=.64*Math.tan(cam.fov*Math.PI/360);
   for(let i=loot.length-1;i>=0;i--){const g=loot[i],u=g.userData;u.t+=dt;
+    if(pin&&!u.fly){g.visible=!pin.away;if(u.slot&&!pin.away){const c=Math.cos(pin.roll),s=Math.sin(pin.roll),x=u.slot[0]*pin.size,y=u.slot[1]*pin.size+Math.sin(u.t*2)*.003;
+      g.position.set((pin.x/innerWidth*2-1)*hh*cam.aspect+x*c-y*s,(1-pin.y/innerHeight*2)*hh+x*s+y*c,-.64);g.scale.setScalar(g.scale.x+((u.sc||1)*pin.size-g.scale.x)*k);g.rotation.y+=dt*.8}continue}
+    g.visible=true;
     if(u.fly){u.fly+=dt*2.2;const t=Math.min(1,u.fly);g.position.lerp(u.to||FLY,t*.35);g.scale.setScalar(Math.max(.01,1-t));if(t>=1){cam.remove(g);loot.splice(i,1)}continue}
     g.scale.setScalar(g.scale.x+((u.sc||1)-g.scale.x)*k);g.rotation.y+=dt*.8;g.position.y+=Math.sin(u.t*2)*.0006}
   renderer.render(scene,cam);
@@ -367,18 +372,19 @@ window.__ar={mkLoot,cam,act,st,openCam,rig,gun,loot,setBase:v=>{base=v},
   au,clk,msg,ammo,loadGun,fireGun,
   // lay prizes out in a grid that fits the screen, keeping the ones already there
   layLoot(items,top,bottom){
+    for(let i=loot.length-1;i>=0;i--)if(!loot[i].userData.fly&&!items.some(x=>x.id===loot[i].userData.id)){cam.remove(loot[i]);loot.splice(i,1)}
     const n=items.length,tall=innerWidth<innerHeight,cols=tall?(n>6?3:2):Math.min(5,Math.max(3,Math.ceil(n/3))),gap=tall?(cols===3?.118:.17):.2,sc=tall?(cols===3?.68:1):.72,half=.64*Math.tan(cam.fov*Math.PI/360),px=2*half/innerHeight,rows=Math.ceil(n/cols),
       y0=tall?Math.min(.13,half-top*px-.05*sc):.13,rowH=Math.min(.125*Math.max(.8,sc),(y0+.05*sc-half+bottom*px)/rows);
     items.forEach((x,i)=>{
       let g=loot.find(g=>g.userData.id===x.id);
       if(!g){g=mkLoot(x.k,x.v);g.userData.id=x.id;g.rotation.set(.4,R()*6,0);g.scale.setScalar(.01);cam.add(g);loot.push(g)}
       const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols);
-      if(!g.userData.fly){g.userData.sc=sc;g.position.set((i%cols-(inRow-1)/2)*gap*(tall?1:.72)+(tall?0:.24*innerWidth/innerHeight/2),y0-row*rowH,-.64)}
+      if(!g.userData.fly){g.userData.slot=[(i%cols-(inRow-1)/2)*gap*(tall?1:.72),((rows-1)/2-row)*.125*Math.max(.8,sc)+.03];g.userData.sc=sc;g.position.set((i%cols-(inRow-1)/2)*gap*(tall?1:.72)+(tall?0:.24*innerWidth/innerHeight/2),y0-row*rowH,-.64)}
     });
   },
   grab(id,mine){const g=loot.find(g=>g.userData.id===id);if(!g||g.userData.fly)return;g.userData.fly=.001;if(!mine)g.userData.to=new T.Vector3((R()-.5)*.8,.6,-1.2);clk(0,.3)},
   clearLoot(){for(const g of loot.splice(0))cam.remove(g)},
-  where(g){vt.copy(g.position);vt.y-=.052*(g.userData.sc||1);cam.localToWorld(vt).project(cam);return [(vt.x+1)/2*innerWidth,(1-vt.y)/2*innerHeight]}};
+  where(g){if(!g.visible)return null;vt.copy(g.position);vt.y-=.052*(g.userData.sc||1);cam.localToWorld(vt).project(cam);return [(vt.x+1)/2*innerWidth,(1-vt.y)/2*innerHeight]}};
 }
 </script>
 </body>

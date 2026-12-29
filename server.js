@@ -6,19 +6,20 @@ const { Game, MAX_PLAYERS } = require('./rules');
 
 const PORT = process.env.PORT || 7860;
 const SPEED = Number(process.env.SPEED) || 1;          // tests run the clock faster
-const SECONDS = { seat: 45, load: 40, aim: 40, boss: 20, nerve: 20, count: 3.4, reveal: 9, split: 20, done: 5 };
+const SECONDS = { seat: 90, load: 40, aim: 40, boss: 20, nerve: 20, count: 3.4, reveal: 9, split: 20, done: 5 };
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';                // no vowels: no accidental words
 const rooms = new Map();
 
 /* ---------- files ---------- */
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8' };
+const TYPES = { html: 'text/html; charset=utf-8', png: 'image/png', js: 'text/javascript; charset=utf-8' };
 const files = {};
 function file(url, name, edit = s => s) {
-  const raw = Buffer.from(edit(fs.readFileSync(path.join(__dirname, name), 'utf8')));
+  const disk = fs.readFileSync(path.join(__dirname, name)), raw = name.endsWith('.png') ? disk : Buffer.from(edit(disk.toString('utf8')));
   files[url] = { raw, gz: zlib.gzipSync(raw), type: TYPES[name.split('.').pop()], tag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"' };
 }
-file('/', 'ar.html', s => s.replace('<script src="viewmodel.js">', '<script>window.PLAY=1</script>\n<script src="viewmodel.js">').replace('</body>', '<script src="sense.js"></script>\n<script src="play.js"></script>\n</body>'));
-for (const f of ['viewmodel.js', 'loot.js', 'sense.js', 'play.js']) file('/' + f, f);
+file('/', 'ar.html', s => s.replace('<script src="viewmodel.js">', '<script>window.PLAY=1</script>\n<script src="viewmodel.js">').replace('</body>', '<script src="marker.js"></script>\n<script src="sense.js"></script>\n<script src="play.js"></script>\n</body>'));
+for (const f of ['viewmodel.js', 'loot.js', 'marker.js', 'sense.js', 'play.js', 'marker.png']) file('/' + f, f);
+file('/marker', 'marker.html');
 
 const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0], f = files[url], qr = /^\/qr\/([A-Z]{4})\.svg$/.exec(url);
@@ -99,6 +100,8 @@ wss.on('connection', ws => {
       room.seats = room.seats.filter(s => s.ws);
       if (room.seats.length < 2) return broadcast(room);
       room.game = new Game(room.seats.map(s => s.name)); room.lastTurn = 0; clock(room); broadcast(room);
+    } else if (m.m === 'seat' && g && g.phase !== 'seat' && Array.isArray(m.v)) {   // moved, or lined up late
+      if (g.place(i, m.v)) broadcast(room);
     } else if (m.m === 'do' && g && g.input(i, m.type, m.v)) step(room);
   });
   function enter(m) {

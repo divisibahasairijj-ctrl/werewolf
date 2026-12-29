@@ -37,6 +37,7 @@ process.on('exit', () => { if (tunnel) try { tunnel.stop(); } catch {} });
   console.log('\n' + await QR.toString(url, { type: 'terminal', small: true }));
   console.log(`  ${url}\n`);
   if (!ready) console.log('  The link is made but not answering from this computer yet. Try it on your phone in a minute.\n');
-  console.log('  Scan this with one phone and start a table. Friends then scan the code on that phone.');
+  console.log('  iPad:   scan this, tap "This is the iPad in the middle", lay it flat with the brightness up.');
+  console.log('  Phones: scan this with one phone and start a table. Friends then scan the code on that phone.');
   console.log('  Keep this window open and the laptop awake. Press Ctrl+C to stop.');
 })().catch(e => fail('Something went wrong.', e));

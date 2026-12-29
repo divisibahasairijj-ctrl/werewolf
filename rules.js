@@ -51,9 +51,7 @@ class Game {
     if (type !== this.phase || !this.pending().includes(i)) return false;
     const p = this.players[i], target = t => Number.isInteger(t) && this.players[t] && !this.players[t].out;
     switch (type) {
-      case 'seat':                                     // compass heading towards the middle, or null if the phone has none
-        if (v !== null && !(typeof v === 'number' && v >= 0 && v < 360)) return false;
-        p.seat = v; return true;
+      case 'seat': return this.place(i, v);
       case 'load':
         if ((v !== 'live' && v !== 'blank') || p[v] < 1) return false;
         p.load = v; return true;
@@ -80,6 +78,12 @@ class Game {
       }
     }
     return false;
+  }
+
+  /** Where a player sits: [angle around the marker, distance in marker widths], or null if their phone can't tell. */
+  place(i, v) {
+    const ok = v === null || Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) && v[0] >= 0 && v[0] < 360 && v[1] > 0 && v[1] <= 40;
+    if (ok) this.players[i].seat = v; return ok;
   }
 
   /** Plays for someone who ran out of time or lost their connection. */

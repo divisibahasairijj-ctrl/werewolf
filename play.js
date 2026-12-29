@@ -28,6 +28,8 @@ css.textContent = `
 .dock .btns{display:flex;flex-wrap:wrap;gap:8px;max-width:min(66vw,340px)}
 .dock .btns .btn{min-width:0;flex:1 1 auto}
 .time{height:5px;border-radius:3px;background:#fff2;overflow:hidden;margin-top:8px}.time i{display:block;height:100%;width:100%;background:var(--brass);transform-origin:0 0}
+#names span{position:fixed;transform:translate(-50%,-100%);background:#000b;color:var(--ink);font-weight:700;font-size:15px;border-radius:99px;padding:3px 12px;pointer-events:none;white-space:nowrap}
+#names .on-me{background:#8c1d10}#names .turn{background:var(--brass);color:#2a1606;transform:translate(0,-50%);top:50%}
 #pop{position:fixed;left:50%;transform:translateX(-50%);z-index:4;background:#1a0d08f2;border:2px solid var(--brass);border-radius:16px;padding:10px 12px;text-align:center;width:max-content;max-width:calc(100vw - 24px);animation:pop .16s ease-out}
 #pop[hidden]{display:none}#pop h2{font-size:22px;overflow-wrap:anywhere}#pop div{display:flex;gap:8px;margin-top:8px}#pop .btn{flex:1;min-width:92px;min-height:48px}
 #pop::after{content:"";position:absolute;left:50%;margin-left:-9px;border:9px solid #0000}#pop.up::after{top:100%;border-top-color:var(--brass)}#pop.down::after{bottom:100%;border-bottom-color:var(--brass)}
@@ -43,6 +45,7 @@ body:is([data-phase=over],[data-phase=seat]) #crew{display:none}
 @media(max-height:520px){#crew{right:auto;width:46vw}body[data-phase=reveal] #crew{display:none}.score{grid-template-columns:1fr 1fr}body[data-phase=over] .dock{width:auto}body[data-phase=over] .dock .say{width:min(72vw,560px);max-width:none}.score div:first-child{grid-column:1/-1}body:not([data-phase=split]) #crew:has(:nth-child(7)){width:60vw;grid-template-columns:repeat(3,1fr)}.dock .say{padding:7px 10px}}`;
 document.head.appendChild(css);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const floats = el('div'); floats.id = 'names'; document.body.insertBefore(floats, $('intro'));
 const crew = el('div'), hurt = el('div'), count = el('div'), tags = el('div');
 crew.id = 'crew'; hurt.id = 'hurt'; count.id = 'count';
 document.body.insertBefore(crew, $('intro')); document.body.insertBefore(tags, $('intro')); document.body.insertBefore(count, $('intro')); document.body.insertBefore(hurt, $('intro'));
@@ -96,7 +99,8 @@ function home() {
   const join = el('button', 'btn', 'Join table'), make = el('button', 'btn', 'Start a new table'), err = el('p', 'err'); err.id = 'err'; err.setAttribute('role', 'alert');
   (inv ? join : make).classList.add('fire'); join.onclick = () => go('join'); make.onclick = () => go('create');
   const note = el('p', 'note', 'The game uses your camera as the background. The picture never leaves your phone.'); note.id = 'camnote';
-  intro.replaceChildren(h, el('p', '', 'Sit in a circle. One person starts a table, everyone else joins it.'), name, ...(inv ? [c, join, make] : [make, c, join]), err, note);
+  const pad = el('button', 'btn', 'This is the iPad in the middle'); pad.onclick = () => { location.href = '/marker'; };
+  intro.replaceChildren(h, el('p', '', 'Sit in a circle. One person starts a table, everyone else joins it.'), name, ...(inv ? [c, join, make] : [make, c, join]), pad, err, note);
 }
 function lobby(m) {
   $('intro').style.display = 'grid'; intro.className = 'in lobby';
@@ -145,7 +149,7 @@ function state(m) {
   if (!m.game) { paint(null); lobby(m); prev = { g: null }; return; }
   $('intro').style.display = 'none'; delete intro.dataset.code;
   effects(prev && prev.g, m.game); paint(m); prev = { g: m.game };
-  if (m.game.phase === 'split') A.layLoot(m.game.loot.slice(0, 15), crew.getBoundingClientRect().bottom + 8, $('dock').getBoundingClientRect().top - 8);
+  if (m.game.phase === 'split' || (pinned() && m.game.phase !== 'over')) A.layLoot(m.game.loot.slice(0, 15), crew.getBoundingClientRect().bottom + 8, $('dock').getBoundingClientRect().top - 8);
 }
 /** Moves the hand and gun to match what just happened. */
 function effects(a, g) {
@@ -160,7 +164,7 @@ function effects(a, g) {
   }
   for (const e of g.events.slice(seen)) if (e.t === 'take') { A.grab(e.id, e.a === g.you); A.msg(line(e)); }
   seen = g.events.length;
-  if (g.phase !== 'split' && g.phase !== 'done') A.clearLoot();
+  if (g.phase === 'over' || (g.phase !== 'split' && g.phase !== 'done' && !pinned())) A.clearLoot();
   if (a && a.phase !== g.phase && g.waiting.includes(g.you)) { A.clk(0, .5); try { navigator.vibrate && navigator.vibrate(40); } catch {} }
 }
 PLAY.tapLoot = g => { if (S && S.game && S.game.phase === 'split' && S.game.turn === S.game.you) act('split', g.userData.id); };
@@ -170,20 +174,20 @@ let choose = null;                                     // { ids, pick } while th
 const pickCard = t => { const c = t && t.closest && t.closest('#crew [data-p]'), i = c ? +c.dataset.p : -1; if (choose && choose.ids.includes(i)) { A.au(); choose.pick(i); } };
 crew.addEventListener('pointerup', e => pickCard(document.elementFromPoint(e.clientX, e.clientY)));
 crew.addEventListener('click', e => { if (e.detail === 0) pickCard(e.target); });   // keyboard and screen readers
-function ask(ids, pick, say) { choose = { ids, say, pick: (i, sure) => { if (sense.yaw != null && table && (sure || Math.abs(sense.pitch) < 40)) table.learn(i, sense.yaw, sure); hidePop(); pick(i); } }; for (const c of crew.children) { const on = ids.includes(+c.dataset.p); c.classList.toggle('pick', on); c.disabled = !on; } }
+function ask(ids, pick, say) { choose = { ids, say, pick: (i, sure) => { if (sense.turned != null && table && (sure || Math.abs(sense.pitch) < 40)) table.learn(i, sense.turned, sure); hidePop(); pick(i); } }; for (const c of crew.children) { const on = ids.includes(+c.dataset.p); c.classList.toggle('pick', on); c.disabled = !on; } }
 
 /* ---------- "Aim Budi?" ---------- */
 // The pop-up sits at the crosshair, so it is on whoever the player is really pointing at.
-let table = null, tableKey = '', lock = null, held = null, refused_ = [], refusedAt = 0, touching = false, senseWas = '';
+let table = null, tableKey = '', lock = null, held = null, refused_ = [], refusedAt = 0, touching = false, seatWas = '';
 function hidePop() { pop.hidden = true; lock = held = null; refused_ = []; touching = false; }
 function seating(g) {
   const k = g.players.map(p => p.seat).join() + g.you + (g.phase === 'seat');
-  if (k !== tableKey) { tableKey = k; table = g.phase === 'seat' ? null : new SENSE.Table(g.players.map(p => p.seat), g.you); }
+  if (k !== tableKey) { tableKey = k; table = g.phase === 'seat' ? null : new SENSE.Table(g.players.map(p => p.seat), g.you, table); }
 }
 function showPop(i) {
   const h = el('h2', '', choose.say(S.game.players[i].name)), row = el('div'), yes = el('button', 'btn fire', 'Yes'), no = el('button', 'btn', 'No');
   yes.onclick = () => { if (choose && choose.ids.includes(i)) { A.au(); choose.pick(i, true); } };
-  no.onclick = () => { const r = [...refused_, i]; hidePop(); refused_ = r; refusedAt = sense.yaw; };
+  no.onclick = () => { const r = [...refused_, i]; hidePop(); refused_ = r; refusedAt = sense.turned; };
   row.append(yes, no); pop.replaceChildren(h, row); pop.setAttribute('aria-label', h.textContent);
   pop.hidden = false; pop.style.animation = 'none'; void pop.offsetWidth; pop.style.animation = '';
   const c = $('cross').getBoundingClientRect(), up = c.top - pop.offsetHeight - 14 > crew.getBoundingClientRect().bottom || innerHeight < 520;
@@ -193,11 +197,11 @@ function showPop(i) {
 pop.addEventListener('pointerdown', () => { touching = true; });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { touching = false; }, 60));
 function look() {
-  if (S && S.game && S.game.phase === 'seat' && sense.state !== senseWas) { senseWas = sense.state; key = ''; paint(S); }
-  if (!choose || !table || sense.yaw == null || Math.abs(sense.pitch) > 40) { if (!pop.hidden && !touching) { pop.hidden = true; lock = held = null; } return; }
+  if (S && S.game && S.game.phase === 'seat' && seatState() !== seatWas) { seatWas = seatState(); key = ''; paint(S); }
+  if (!choose || !table || sense.turned == null || Math.abs(sense.pitch) > 40) { if (!pop.hidden && !touching) { pop.hidden = true; lock = held = null; } return; }
   if (touching) return;                                // never swap names under a finger
-  if (refused_.length && Math.abs(SENSE.wrap(sense.yaw - refusedAt)) > 20) refused_ = [];
-  const near = table.near(sense.yaw, choose.ids.filter(i => !refused_.includes(i))), cur = near.find(x => x.j === lock);
+  if (refused_.length && Math.abs(SENSE.wrap(sense.turned - refusedAt)) > 20) refused_ = [];
+  const near = table.near(sense.turned, choose.ids.filter(i => !refused_.includes(i))), cur = near.find(x => x.j === lock);
   // stay on the current person until someone else is clearly closer
   const best = cur && near[0].off > cur.off - 4 ? cur : near[0], j = best ? best.j : null, now = performance.now();
   if (j === lock) { held = null; return; }
@@ -206,6 +210,62 @@ function look() {
   lock = j; held = null; if (j == null) pop.hidden = true; else showPop(j);
 }
 setInterval(look, 60);
+
+/* ---------- things that stay put in the room ---------- */
+const video = $('cam'), shotC = document.createElement('canvas'); let shotX = null, since = 0, tried = 0;
+const spin = () => ((screen.orientation && screen.orientation.angle != null ? screen.orientation.angle : window.orientation || 0) + 360) % 360;
+const pinned = () => sense.turned != null && !!sense.R;
+const seatState = () => !video.videoWidth ? 'nocam' : !sense.R ? 'nomove' : 'ok';
+/** Screen position of a direction in the room, or null when it is behind the phone. */
+function onScreen(bearing, up) {
+  const p = SENSE.spot(sense.R, bearing, up, spin()); if (!p) return null;
+  const w = video.videoWidth || innerWidth, h = video.videoHeight || innerHeight, f = SENSE.LENS * Math.max(w, h) * Math.max(innerWidth / w, innerHeight / h);
+  return [innerWidth / 2 + p[0] * f, innerHeight / 2 + p[1] * f];
+}
+PLAY.pin = () => {
+  if (!pinned() || !S || !S.game) return null;
+  const a = onScreen(sense.mid, -sense.down); if (!a || Math.abs(a[0] - innerWidth / 2) > innerWidth * 1.5 || Math.abs(a[1] - innerHeight / 2) > innerHeight * 1.5) return { away: true };
+  const b = onScreen(sense.mid, -sense.down + 4) || a;
+  return { x: a[0], y: a[1], roll: Math.atan2(a[0] - b[0], a[1] - b[1]), size: S.game.phase === 'split' ? 1 : .6 };
+};
+function drawNames() {
+  const g = S && S.game, out = [];
+  if (g && table && pinned() && !['seat', 'over', 'reveal'].includes(g.phase)) {
+    const top = innerWidth < innerHeight ? crew.getBoundingClientRect().bottom + 34 : 84;      // clear of the bar and the player list
+    for (const p of g.players) {
+      const a = p.id === g.you || p.out || p.id === lock ? null : table.angle(p.id), at = a == null ? null : onScreen(sense.mid + a, 9);
+      if (at && at[0] > -60 && at[0] < innerWidth + 60 && at[1] > top && at[1] < innerHeight) out.push([p.name, at[0], at[1], p.aim === g.you && ['boss', 'nerve', 'count'].includes(g.phase) ? 'on-me' : '']);
+    }
+    const mid = onScreen(sense.mid, -sense.down);
+    if (g.phase === 'split' && g.turn === g.you && !(mid && mid[0] > 0 && mid[0] < innerWidth && mid[1] > 0 && mid[1] < innerHeight)) {
+      const t = sense.turned; out.push([Math.abs(t) < 20 ? (sense.pitch > -sense.down ? '▼ Loot' : '▲ Loot') : t > 0 ? '◀ Loot' : 'Loot ▶', t > 0 ? 10 : null, null, 'turn']);
+    }
+  }
+  while (floats.children.length > out.length) floats.lastChild.remove(); while (floats.children.length < out.length) floats.append(el('span'));
+  out.forEach(([t, x, y, c], i) => { const e = floats.children[i]; if (e.textContent !== t) e.textContent = t; e.className = c; e.style.left = x == null ? 'auto' : x + 'px'; e.style.right = x == null ? '10px' : 'auto'; e.style.top = y == null ? '' : y + 'px'; });
+}
+setInterval(drawNames, 33);
+/** Looks for the iPad. Runs quickly until this phone has its bearings, then now and then to cancel any drift. */
+function hunt() {
+  const g = S && S.game, need = g && (sense.mid == null || g.phase === 'seat' && g.waiting.includes(g.you) || g.phase !== 'seat' && !g.players[g.you].seat);
+  setTimeout(hunt, need ? 220 : 700);
+  if (!g || g.phase === 'over' || seatState() !== 'ok' || document.hidden) return;
+  if (!need) { const a = onScreen(sense.mid, -sense.down); if (!a || a[0] < 0 || a[0] > innerWidth || a[1] < 0 || a[1] > innerHeight) return; }
+  const note = $('hunt'); if (note) { if (!since) since = performance.now(); if (performance.now() - since > 9000) note.textContent = 'Can\'t see it yet. Turn the iPad\'s brightness up, hold your phone higher or lean in.'; } else since = 0;
+  if (!sense.still) return;
+  const k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight)), w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
+  if (shotC.width !== w || shotC.height !== h) { shotC.width = w; shotC.height = h; shotX = null; } shotX = shotX || shotC.getContext('2d', { willReadFrequently: true });
+  const R = sense.R, turn = spin(); shotX.drawImage(video, 0, 0, w, h);
+  const d = shotX.getImageData(0, 0, w, h).data, gray = new Uint8Array(w * h); for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  const m = MARKER.find(gray, w, h), l = m && SENSE.locate(m.corners, w, h, R, turn); if (!l) return;
+  if (note) { note.textContent = 'Found it. Hold still…'; since = performance.now(); }
+  const had = pinned(), seat = sense.saw(l); if (!seat) return;
+  const v = [Math.round(seat[0] * 10) % 3600 / 10, Math.round(seat[1] * 100) / 100], me = g.players[g.you].seat;
+  if (g.phase === 'seat') { if (g.waiting.includes(g.you)) { act('seat', v); A.clk(0, .5); try { navigator.vibrate && navigator.vibrate(60); } catch {} } }
+  else if (!me || Math.abs(SENSE.wrap(me[0] - v[0])) > 25) send({ m: 'seat', v });
+  if (!had) { key = ''; state({ ...S, left: endsAt ? Math.max(0, endsAt - performance.now()) : null }); }
+}
+hunt();
 
 function paint(m) {
   const g = m && m.game; crew.replaceChildren(); tags.replaceChildren(); count.textContent = '';
@@ -246,14 +306,13 @@ function dock(m, g, me) {
   const pot = () => { const c = g.loot.reduce((a, x) => a + x.v, 0), h = g.loot.filter(x => x.k === 'med').length; return `On the table: $${c}k${h ? ` and ${h} bandage${h > 1 ? 's' : ''}` : ''}.`; };
   if (g.phase === 'seat') {
     if (!my) { head('Got it'); waitFor(); }
-    else if (sense.state === 'ok') { head('Point at the middle'); p('Everyone aims at the centre of the circle, then taps. That\'s how your phone learns who sits where.'); btn('I\'m pointing at it', () => { if (sense.yaw != null) act('seat', sense.yaw % 360); }, 'fire'); }
-    else if (sense.state === 'flat') { head('Lower your phone'); p('Tilt it as if you were reading a message, so the compass can settle.'); btn('Skip', () => act('seat', null)); }
-    else { head('No compass yet'); p('This phone isn\'t sharing its direction. You can still play by tapping names.'); btn('Play by tapping names', () => act('seat', null)); }
+    else if (seatState() === 'ok') { head('Aim at the iPad'); const n = el('p', '', 'Point your camera at the picture in the middle and hold still.'); n.id = 'hunt'; say.append(n); btn('Skip, I\'ll tap names', () => act('seat', null)); }
+    else { head('Can\'t line up'); p(seatState() === 'nocam' ? 'The camera is off, so this phone can\'t see the iPad. You can still play by tapping names.' : 'This phone isn\'t sharing its movement. You can still play by tapping names.'); btn('Play by tapping names', () => act('seat', null)); }
   } else if (g.phase === 'load') {
     head(`Heist ${g.round} of ${g.rounds}`); p(pot());
     if (my) { btn(`Live (${me.live})`, () => act('load', 'live'), 'live2'); btn(`Blank (${me.blank})`, () => act('load', 'blank'), 'blank'); if (!me.live) btns.children[0].disabled = true; if (!me.blank) btns.children[1].disabled = true; } else waitFor();
   } else if (g.phase === 'aim') {
-    if (my) { head('Aim at someone'); p(sense.yaw != null && me.seat != null ? 'Point your phone at them, or tap their name above.' : 'Point your phone at them, then tap their name above.'); ask(others.map(x => x.id), i => act('aim', i), n => `Aim ${n}?`); } else { head(me.out ? 'Guns are coming up' : `Aiming at ${who(me.aim)}`); waitFor(); }
+    if (my) { head('Aim at someone'); p(pinned() && me.seat ? 'Point your phone at them, or tap their name above.' : 'Tap their name above.'); ask(others.map(x => x.id), i => act('aim', i), n => `Aim ${n}?`); } else { head(me.out ? 'Guns are coming up' : `Aiming at ${who(me.aim)}`); waitFor(); }
   } else if (g.phase === 'boss') {
     if (my && swing == null) { head('You\'re the Ringleader'); p('You may move one gun off you. Point at its owner or tap their name.'); ask(gun.map(x => x.id), i => { swing = i; dock(m, g, me); }, n => `Move ${n}'s gun?`); btn('Leave them', () => act('boss', null)); }
     else if (my) { head(`Point ${who(swing)}'s gun at`); p('Point at someone or tap their name.'); ask(others.filter(x => x.id !== swing).map(x => x.id), i => act('boss', { gun: swing, to: i }), n => `Onto ${n}?`); btn('Back', () => { swing = null; dock(m, g, me); }); }
@@ -268,7 +327,7 @@ function dock(m, g, me) {
   else if (g.phase === 'reveal') {
     head(me.hit ? 'You\'re hit!' : 'Bang!'); for (const l of recap(g.events)) p(l, 'lines');
   } else if (g.phase === 'split') {
-    head(my ? 'Take your cut' : `${Who(g.turn)} is choosing`); p(my ? 'Tap a prize.' : `Order: ${g.order.map(Who).join(', ')}.`);
+    head(my ? 'Take your cut' : `${Who(g.turn)} is choosing`); p(my ? (pinned() ? 'Look at the middle and tap a prize.' : 'Tap a prize.') : `Order: ${g.order.map(Who).join(', ')}.`);
   } else if (g.phase === 'done') { head('Heist over'); p(g.loot.length ? 'Nobody took the rest. It stays for the next heist.' : 'The table is clean.'); }
   else {
     const rank = [...g.players].sort((a, b) => a.out - b.out || b.money - a.money || a.wounds - b.wounds), w = rank[0];
@@ -284,9 +343,9 @@ setInterval(() => {
   const left = Math.max(0, endsAt - performance.now()), bar = document.querySelector('.time i');
   if (bar) bar.style.transform = `scaleX(${Math.min(1, left / span)})`;
   if (S.game.phase === 'count') { const n = String(Math.max(1, Math.ceil(left / span * 3))); if (count.textContent !== n) { count.textContent = n; A.clk(0, .6); } }
-  for (const t of tags.children) { const g = A.loot.find(g => g.userData.id === +t.dataset.id); if (!g || g.userData.fly) { t.style.display = 'none'; continue; } const [x, y] = A.where(g); t.style.display = ''; t.style.left = x + 'px'; t.style.top = y + 'px'; }
+  for (const t of tags.children) { const g = A.loot.find(g => g.userData.id === +t.dataset.id); if (!g || g.userData.fly) { t.style.display = 'none'; continue; } const at = A.where(g); if (!at) { t.style.display = 'none'; continue; } const [x, y] = at; t.style.display = ''; t.style.left = x + 'px'; t.style.top = y + 'px'; }
 }, 50);
-window.__play = { get S() { return S; }, act, send };
+window.__play = { get S() { return S; }, act, send, sense, get table() { return table; } };
 addEventListener('hashchange', () => { if (!joined) home(); });
 home();
 }
