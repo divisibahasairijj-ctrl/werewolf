@@ -107,7 +107,7 @@ function lobby(m) {
   const url = location.origin + '/#' + m.code, mine = m.host === m.you, n = m.seats.length;
   if (!intro.dataset.code || intro.dataset.code !== m.code || !$('seats')) {
     intro.dataset.code = m.code;
-    const q = el('div', 'qr'), img = el('img'); img.src = '/qr/' + m.code + '.svg'; img.alt = 'QR code to join this table'; q.append(img);
+    const q = el('div', 'qr'), img = el('img'); img.src = '/qr/' + m.code + '.svg?at=' + encodeURIComponent(location.origin); img.alt = 'QR code to join this table'; q.append(img);
     const share = el('button', 'btn', navigator.share ? 'Send the link' : 'Copy the link');
     share.onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Dead Man\'s Split', url }); else { await navigator.clipboard.writeText(url); share.textContent = 'Copied'; } } catch {} };
     const ul = el('ul'); ul.id = 'seats'; const start = el('button', 'btn fire'); start.id = 'start'; start.onclick = () => send({ m: 'start' });

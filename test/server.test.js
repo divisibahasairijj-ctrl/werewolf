@@ -51,6 +51,6 @@ test('bad joins are refused and junk does not crash the server', async () => {
   await new Promise(r => setTimeout(r, 50)); assert.equal(j.ws.readyState, 1);
   const base = url.replace('ws', 'http').replace('/ws', '');
   assert.equal((await fetch(base + '/server.js')).status, 404); assert.equal((await fetch(base + '/../package.json')).status, 404);
-  assert.match(await (await fetch(base + '/qr/' + code + '.svg')).text(), /<svg/);
+  assert.match(await (await fetch(base + '/qr/' + code + '.svg?at=https://x.example')).text(), /<svg/);
   assert.match(await (await fetch(base + '/')).text(), /window\.PLAY=1/);
 });

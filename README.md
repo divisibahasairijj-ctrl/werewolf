@@ -33,6 +33,10 @@ It prints a QR code and an `https` link that works while the window is open. The
 
 Open the game's link on an iPad and tap "This is the iPad in the middle" (or go to `/marker`, or show `marker.png` full screen; it never changes). Lay it flat in the middle with the brightness up. At the start of a game everyone aims at it once. Any tablet or an A4 print works too, and without one you can play by tapping names.
 
+### Run it on GitHub Codespaces (free, no card)
+
+On the repository's page choose Code, Codespaces, Create codespace. In its terminal run `npm run online`, then in the Ports tab right-click port 7860 and set Port Visibility to Public. The terminal shows the link and a QR code. Stop the codespace afterwards to save free hours.
+
 ### Host it
 
 The `Dockerfile` runs on any host that takes a container and allows WebSockets. Run one instance only: tables live in memory, so a restart ends games in progress.

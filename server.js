@@ -31,10 +31,10 @@ const server = http.createServer(async (req, res) => {
     if (gz) h['Content-Encoding'] = 'gzip';
     res.writeHead(200, h).end(req.method === 'HEAD' ? undefined : gz ? f.gz : f.raw); return;
   }
-  const host = String(req.headers.host || '');
-  if (qr && /^[\w.:-]{1,200}$/.test(host)) {
-    const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0] === 'https' ? 'https' : 'http';
-    const svg = await QR.toString(`${proto}://${host}/#${qr[1]}`, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
+  // the page says which address it was opened at: behind a tunnel or cloud host, this server can't tell
+  const at = new URLSearchParams(req.url.split('?')[1]).get('at') || '';
+  if (qr && /^https?:\/\/[\w.:-]{1,200}$/.test(at)) {
+    const svg = await QR.toString(`${at}/#${qr[1]}`, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
     res.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(svg); return;
   }
   res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
